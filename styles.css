@@ -126,8 +126,8 @@ button:focus-visible, [tabindex]:focus-visible {
   box-shadow: var(--shadow);
   overflow: hidden;
 }
-.stage-panel { display: grid; grid-template-rows: minmax(430px, 1fr) auto; }
-.canvas-wrap { position: relative; min-height: 430px; background: #2f2118; }
+.stage-panel { display: grid; grid-template-rows: minmax(400px, 1fr) auto; }
+.canvas-wrap { position: relative; min-height: 400px; background: #2f2118; }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .phase-banner {
   position: absolute; left: 16px; top: 16px; z-index: 3;
@@ -200,6 +200,11 @@ button:focus-visible, [tabindex]:focus-visible {
 }
 .brew-actions { display: grid; gap: 8px; min-width: 150px; }
 .quality-readout { text-align: center; color: var(--ink-2); font-size: 13px; min-height: 18px; }
+.temp-hint { align-self: center; color: #8a4b16; font-size: 12px; font-weight: 700; }
+.temp-hint.ok { color: var(--bamboo-dark); }
+.brew-queue { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; color: var(--ink-2); font-size: 12px; font-weight: 700; }
+.queue-chip { padding: 4px 9px; font-size: 12px; }
+.objective-card .next-step { color: var(--bamboo-dark); }
 
 .side-panel { display: grid; grid-template-rows: auto 1fr; }
 .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); background: rgba(241,223,189,.55); }
@@ -300,7 +305,24 @@ button:focus-visible, [tabindex]:focus-visible {
 @media (max-width: 1280px) {
   .topbar { grid-template-columns: minmax(190px,.8fr) auto 1fr; }
   .top-actions { grid-column: 1 / -1; justify-content: flex-end; }
-  .layout { grid-template-columns: minmax(560px, 1fr) minmax(330px, 390px); }
+  .layout { grid-template-columns: minmax(520px, 1fr) minmax(330px, 390px); }
+  /* Keep the objective card and phase banner from overlapping/clipping
+     each other on ~1024px-wide windows. */
+  .phase-banner { max-width: min(330px, calc(100% - 32px)); }
+  .phase-banner strong { font-size: 17px; }
+  .phase-banner span { font-size: 12px; }
+  .objective-card { width: min(218px, calc(100% - 32px)); padding: 10px 12px; font-size: 12px; }
+  .stage-panel { grid-template-rows: minmax(340px, 1fr) auto; }
+  .canvas-wrap { min-height: 340px; }
+  .brew-station { grid-template-columns: minmax(170px,.85fr) minmax(220px,1.5fr) auto; gap: 10px; padding: 12px; }
+  .brew-actions { min-width: 132px; }
+}
+@media (max-width: 1100px) {
+  /* Narrow stage: needle gets its own full-width row so the brew station
+     never overflows or pushes its button off-screen. */
+  .brew-station { grid-template-columns: minmax(0,1fr) auto; }
+  .needle-wrap { grid-column: 1 / -1; order: 3; }
+  .brew-actions { min-width: 0; }
 }
 @media (max-width: 980px) {
   .app { padding: 8px; }

@@ -323,7 +323,19 @@ export function drawScene(canvas, state, time, selectedPartyId, selectedTableId)
   if (canvas.width !== pixelW || canvas.height !== pixelH) {
     canvas.width = pixelW; canvas.height = pixelH;
   }
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  // Letterbox the 1000x650 scene into whatever box CSS gives us, so the
+  // teahouse is never stretched or squashed on narrow/tall windows.
+  const scale = Math.min(rect.width / W, rect.height / H);
+  const offsetX = (rect.width - W * scale) / 2;
+  const offsetY = (rect.height - H * scale) / 2;
+  canvas._view = { scale, offsetX, offsetY, width: rect.width, height: rect.height };
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const backdrop = ctx.createLinearGradient(0, 0, 0, rect.height);
+  backdrop.addColorStop(0, '#3a2a1e');
+  backdrop.addColorStop(1, '#241811');
+  ctx.fillStyle = backdrop;
+  ctx.fillRect(0, 0, rect.width, rect.height);
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * offsetX, dpr * offsetY);
   ctx.clearRect(0, 0, W, H);
   drawRoom(ctx, state, time);
   const sorted = [...state.tables].sort((a, b) => a.y - b.y);
@@ -348,8 +360,9 @@ export function drawScene(canvas, state, time, selectedPartyId, selectedTableId)
 
 export function tableAtPoint(canvas, clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
-  const x = (clientX - rect.left) / rect.width * W;
-  const y = (clientY - rect.top) / rect.height * H;
+  const view = canvas._view || { scale: rect.width / W, offsetX: 0, offsetY: 0 };
+  const x = (clientX - rect.left - view.offsetX) / view.scale;
+  const y = (clientY - rect.top - view.offsetY) / view.scale;
   const hits = canvas._tableHits || [];
   return [...hits].reverse().find(h => Math.hypot(x - h.x, (y - h.y) * 1.45) <= h.radius + 24)?.id || null;
 }
