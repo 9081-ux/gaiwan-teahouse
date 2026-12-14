@@ -6,28 +6,31 @@ You inherit a weathered Chengdu teahouse for 28 days. Seat neighbours well, brew
 
 ## Play
 
-Open `index.html` in a desktop browser, or serve this folder with any static file server:
+The game is a static site built with ES modules, so it must be served over HTTP — opening `index.html` directly from disk (`file://`) will not work, because browsers block module loading from local files. Serve this folder with any static file server:
 
 ```bash
 python3 -m http.server 4173
 ```
 
-Then visit `http://localhost:4173`.
+Then visit `http://localhost:4173`. No account, payment, advertising or network connection is required to play; progress autosaves in the browser.
 
 ## Controls
 
-- Mouse: select guests, tables, orders, management cards and story choices.
-- `1`–`8`: select a waiting party or table shortcut shown in the interface.
-- `Space`: start/stop the brew timing needle when an order is selected.
-- `P`: pause/resume. `F`: cycle service speed. `S`: save. `L`: toggle language.
-- The layout responds to window size; no account, payment, advertising or network connection is required.
+- Mouse: select guests, tables, orders, management cards and story choices. Selecting a waiting party stays selected while an order is pending, so you can seat several tables in parallel.
+- `1`–`8`: select the party card with that number. `Shift+1`–`8`: select/seat at that table.
+- `Space` / `B`: start/stop the brew needle, or refill when a guest asks. The needle freezes while paused.
+- `P`: pause/resume. `F`: service speed. `S`: save. `L`: language. `Esc`: close a dialog.
+- Fully keyboard playable: Tab focus survives the live re-rendering, and dialogs trap Tab until closed.
 
 ## Development
 
-The game uses dependency-free HTML, CSS, Canvas and JavaScript. The deterministic simulation engine is separated from rendering so it can be tested in Node:
+Dependency-free HTML, CSS, Canvas and JavaScript. The deterministic simulation engine is separated from rendering so it can be tested in Node:
 
 ```bash
-npm test
+npm test               # engine logic + save-validation tests
+npm run browser-check  # Playwright: five viewports, full-day UI flow, P0 regressions
+npm run cover          # recapture the full-house cover art
+npm run package        # build dist/gaiwan-teahouse.zip (index.html at zip root)
 ```
 
 All artwork is drawn procedurally in Canvas/CSS and all sound is synthesized with Web Audio. No third-party game assets are used.

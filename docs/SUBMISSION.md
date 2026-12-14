@@ -20,8 +20,8 @@ The game is bilingual (English/中文), keyboard-and-mouse friendly, responsive 
 
 ## Controls
 - Mouse: select guests, tables, orders, management cards and story choices.
-- 1–8: select a waiting/seated party. Shift+1–8: select/seat at a table.
-- Space: start/stop the brew needle, or refill when a guest asks.
+- 1–8: select the numbered party card. Shift+1–8: select/seat at a table.
+- Space/B: start/stop the brew needle, or refill when a guest asks. Esc closes dialogs.
 - P: pause/resume. F: service speed. S: save. L: language.
 
 ## Build notes
