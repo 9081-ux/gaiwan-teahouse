@@ -232,7 +232,7 @@ function renderBanner() {
     <h3>${esc(t(lang, 'objective'))}</h3>
     <ul>
       <li class="next-step"><b>${esc(t(lang, 'nextStep'))}</b> ${esc(next)}</li>
-      <li>${esc(goal)}</li>
+      ${next === goal ? '' : `<li>${esc(goal)}</li>`}
       <li>${esc(t(lang, 'waiting'))}: <b>${waiting}</b> · ${esc(t(lang, 'orders'))}: <b>${orders}</b></li>
     </ul>`;
 }
@@ -738,13 +738,19 @@ function reportItem(label, value) {
 }
 function showSettlement() {
   const today = state.today;
-  audio.settle(today.net >= 0);
+  audio.settle(today.cashFlow >= 0);
+  // Net values stock used; cash flow is what the till actually did. Early
+  // days often grow cash while net is red (starting stock is already paid
+  // for), so the headline must not call that a losing day.
+  const lede = today.net >= 0
+    ? (lang === 'zh' ? '壶还热着，账也站得住。' : 'The kettle is still warm, and the ledger stands.')
+    : today.cashFlow >= 0
+      ? (lang === 'zh' ? '今天柜台是涨的。账本算的是还没补回来的库存。' : 'The till grew today. The ledger is counting stock you have yet to replace.')
+      : (lang === 'zh' ? '今天亏了，但茶馆还在。看看哪一处漏了气。' : 'A losing day, but the room remains. Find where it leaked.');
   showModal(`
     <div class="eyebrow">${lang === 'zh' ? `第 ${state.day} 天` : `Day ${state.day}`}</div>
     <h2>${esc(t(lang, 'settlementTitle'))}</h2>
-    <p class="lede">${today.net >= 0
-      ? (lang === 'zh' ? '壶还热着，账也站得住。' : 'The kettle is still warm, and the ledger stands.')
-      : (lang === 'zh' ? '今天亏了，但茶馆还在。看看哪一处漏了气。' : 'A losing day, but the room remains. Find where it leaked.')}</p>
+    <p class="lede">${lede}</p>
     <div class="report-grid">
       ${reportItem(t(lang, 'revenue'), money(today.revenue))}
       ${reportItem(t(lang, 'tips'), money(today.tips))}
@@ -757,8 +763,10 @@ function showSettlement() {
       ${reportItem(t(lang, 'avgSatisfaction'), today.avgSatisfaction)}
       ${reportItem(t(lang, 'perfectCups'), today.perfect)}
       ${reportItem(t(lang, 'net'), money(today.net))}
+      ${reportItem(t(lang, 'cashFlow'), money(today.cashFlow))}
       ${reportItem(t(lang, 'money'), money(state.money))}
     </div>
+    <p class="report-note">${esc(t(lang, 'ingredientNote'))}</p>
     <h3>${esc(t(lang, 'dailyReview'))}</h3><div class="choice-list">${(today.review || []).map(line => `<div class="choice-btn">${esc(local(lang, line))}</div>`).join('')}</div>
     <div class="modal-actions"><button class="btn primary" id="settlement-next" type="button">${esc(t(lang, 'nextDay'))}</button></div>`, 'settlement');
   $('#settlement-next').addEventListener('click', () => {

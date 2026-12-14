@@ -293,7 +293,17 @@ button:focus-visible, [tabindex]:focus-visible {
   font-weight: 800; line-height: 1.45;
 }
 .choice-btn:hover { background: rgba(224,239,231,.85); border-color: var(--bamboo); }
-.modal-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+.modal-actions {
+  display: flex; gap: 10px; flex-wrap: wrap;
+  /* Long modals (settlement, help) scroll; keep the primary action visible. */
+  position: sticky;
+  bottom: calc(-1 * clamp(22px, 4vw, 42px));
+  margin: 22px calc(-1 * clamp(22px, 4vw, 42px)) calc(-1 * clamp(22px, 4vw, 42px));
+  padding: 16px clamp(22px, 4vw, 42px) clamp(22px, 4vw, 42px);
+  background: linear-gradient(180deg, rgba(246,231,200,0), #f6e7c8 34%);
+  border-radius: 0 0 26px 26px;
+}
+.report-note { font-size: 13px; color: var(--ink-2); margin: -6px 0 0; }
 .report-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin: 18px 0; }
 .report-item { padding: 13px; border: 1px solid var(--line); border-radius: 15px; background: rgba(255,255,255,.45); }
 .report-item label { display: block; color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }

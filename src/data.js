@@ -83,7 +83,7 @@ export const EVENTS = [
     { text:{en:'Blend carefully this week', zh:'这周仔细拼配'}, effects:{culture:2, reputation:-1}, result:{en:'Not the same leaf, but the hand that brews it is honest.', zh:'叶子不同了，冲茶的手还是诚实的。'} }
   ]},
   { id:'schoolVisit', title:{en:'A class wants to visit', zh:'一个班想来研学'}, body:{en:'Twenty children, one teacher, and a worksheet about “old Chengdu”.', zh:'二十个孩子、一位老师，还有一张关于“老成都”的研学单。'}, choices:[
-    { text:{en:'Welcome them in the morning', zh:'上午欢迎他们来'}, effects:{culture:6, harmony:2, money:-90}, result:{en:'They leave with seed husks in their pockets and questions in their notebooks.', zh:'他们口袋里装着瓜子壳，本子上记满问题。'} },
+    { text:{en:'Welcome them in the morning (¥90)', zh:'上午欢迎他们来（¥90）'}, effects:{culture:6, harmony:2, money:-90}, result:{en:'They leave with seed husks in their pockets and questions in their notebooks.', zh:'他们口袋里装着瓜子壳，本子上记满问题。'} },
     { text:{en:'Offer a quieter afternoon', zh:'改到安静的下午'}, effects:{culture:4, reputation:2}, result:{en:'The teacher thanks you for protecting the elders’ chess game.', zh:'老师谢谢你护住了老人们的棋局。'} }
   ]},
   { id:'influencer', title:{en:'A camera at the door', zh:'门口来了个镜头'}, body:{en:'A travel creator wants to film “the most authentic teahouse in Chengdu”, loudly.', zh:'一位旅行博主想拍“成都最地道的茶馆”，嗓门不小。'}, choices:[
@@ -91,7 +91,7 @@ export const EVENTS = [
     { text:{en:'No filming today', zh:'今天不拍'}, effects:{harmony:4, reputation:-1}, result:{en:'The room exhales. Someone refills your cup without being asked.', zh:'满屋子都松了口气，有人默默给你续了水。'} }
   ]},
   { id:'chessDispute', title:{en:'The chess argument', zh:'棋盘边的争执'}, body:{en:'Two old friends are one move from never speaking again. Again.', zh:'两位老朋友又下到要绝交的那一步了。'}, choices:[
-    { text:{en:'Bring fresh tea and mediate', zh:'添茶劝和'}, effects:{harmony:6, money:-45}, result:{en:'The disputed move becomes a story they will retell for years.', zh:'那步棋，成了他们要讲很多年的故事。'} },
+    { text:{en:'Bring fresh tea and mediate (¥45)', zh:'添茶劝和（¥45）'}, effects:{harmony:6, money:-45}, result:{en:'The disputed move becomes a story they will retell for years.', zh:'那步棋，成了他们要讲很多年的故事。'} },
     { text:{en:'Let them settle it', zh:'让他们自己解决'}, effects:{harmony:-3, culture:2}, result:{en:'They settle it. The whole courtyard applauds the loser.', zh:'他们和好了，满院子给输棋的人鼓掌。'} }
   ]},
   { id:'newNeighbour', title:{en:'A new neighbour', zh:'新邻居'}, body:{en:'The empty shop next door may become a bakery, a clinic, or another bubble-tea chain.', zh:'隔壁空铺子可能变成面包房、诊所，或者又一家奶茶连锁。'}, choices:[
@@ -167,32 +167,32 @@ export const STORIES = {
     {text:{en:'Give them the quiet corner',zh:'把静角留给他们'},effects:{harmony:5,culture:5},flag:'teacherQuiet',result:{en:'You hear laughter, then a long, kind silence.',zh:'你听见笑声，然后是很长很温柔的安静。'}}
   ]},
   teacher4:{arc:'teacher',title:{en:'A shelf for the lane',zh:'给巷子留一面书架'},body:{en:'Teacher Shen proposes a free book shelf: take one, leave one, write your name inside.',zh:'沈老师提议设一个免费书架：取一本，留一本，在扉页写下名字。'},choices:[
-    {text:{en:'Build it by the counter',zh:'在柜台边做书架'},effects:{culture:10,harmony:5,money:-280},flag:'teacherShelf',result:{en:'By evening there are eleven books and one pressed ginkgo leaf.',zh:'到晚上，架上有十一本书和一片压平的银杏叶。'}},
+    {text:{en:'Build it by the counter (¥280)',zh:'在柜台边做书架（¥280）'},effects:{culture:10,harmony:5,money:-280},flag:'teacherShelf',result:{en:'By evening there are eleven books and one pressed ginkgo leaf.',zh:'到晚上，架上有十一本书和一片压平的银杏叶。'}},
     {text:{en:'Start with a bamboo basket',zh:'先从一只竹篮开始'},effects:{culture:7,harmony:4},flag:'teacherBasket',result:{en:'Small shelves, like small kindnesses, get used.',zh:'小书架和小心意一样，总有人用。'}}
   ]},
   rider1:{arc:'rider',title:{en:'Xiao Ma’s twenty minutes',zh:'小马的二十分钟'},body:{en:'Delivery rider Ma Jun has twenty minutes between orders and nowhere warm to sit.',zh:'骑手马骏两单之间有二十分钟，没地方暖和地坐一会儿。'},choices:[
-    {text:{en:'Free refill, no hurry',zh:'免费续水，不催他'},effects:{harmony:4,reputation:2,money:-35},flag:'riderWelcome',result:{en:'He sleeps sitting up for exactly nine minutes.',zh:'他坐着睡了整整九分钟。'}},
-    {text:{en:'Charge the usual price',zh:'按正常价收费'},effects:{money:18,harmony:-1},flag:'riderCharged',result:{en:'He pays, smiles, and checks the timer twice.',zh:'他付了钱，笑笑，又看了两次倒计时。'}}
+    {text:{en:'Free refill, no hurry (¥35)',zh:'免费续水，不催他（¥35）'},effects:{harmony:4,reputation:2,money:-35},flag:'riderWelcome',result:{en:'He sleeps sitting up for exactly nine minutes.',zh:'他坐着睡了整整九分钟。'}},
+    {text:{en:'Charge the usual price (+¥18)',zh:'按正常价收费（+¥18）'},effects:{money:18,harmony:-1},flag:'riderCharged',result:{en:'He pays, smiles, and checks the timer twice.',zh:'他付了钱，笑笑，又看了两次倒计时。'}}
   ]},
   rider2:{arc:'rider',title:{en:'Rain on the helmet',zh:'头盔上的雨'},body:{en:'A storm strands six riders under your awning. The courtyard elders move their chairs without being asked.',zh:'暴雨把六个骑手困在你的屋檐下。庭院里的老人不用招呼，自己挪开了椅子。'},choices:[
-    {text:{en:'Hot water for everyone',zh:'给所有人添热水'},effects:{harmony:7,reputation:3,money:-160},flag:'riderStorm',result:{en:'Steam, wet jackets, and a chess lesson nobody requested.',zh:'热气、湿外套，还有一堂没人报名的象棋课。'}},
-    {text:{en:'Keep service moving',zh:'照常营业'},effects:{money:90,harmony:-2},flag:'riderBusiness',result:{en:'Efficient. The awning stays crowded and quiet.',zh:'效率很高。屋檐下挤着人，也安静着。'}}
+    {text:{en:'Hot water for everyone (¥160)',zh:'给所有人添热水（¥160）'},effects:{harmony:7,reputation:3,money:-160},flag:'riderStorm',result:{en:'Steam, wet jackets, and a chess lesson nobody requested.',zh:'热气、湿外套，还有一堂没人报名的象棋课。'}},
+    {text:{en:'Keep service moving (+¥90)',zh:'照常营业（+¥90）'},effects:{money:90,harmony:-2},flag:'riderBusiness',result:{en:'Efficient. The awning stays crowded and quiet.',zh:'效率很高。屋檐下挤着人，也安静着。'}}
   ]},
   rider3:{arc:'rider',title:{en:'A photograph of home',zh:'一张家的照片'},body:{en:'Ma Jun shows you his daughter’s drawing: a teahouse with a roof like a hat and a sun in the corner.',zh:'马骏给你看女儿的画：茶馆的屋顶像帽子，角落里有个太阳。'},choices:[
     {text:{en:'Pin it by the counter',zh:'把画贴在柜台边'},effects:{harmony:6,culture:3},flag:'riderDrawing',result:{en:'Regulars start leaving the corner seat for him.',zh:'熟客们开始把角落的座位留给他。'}},
     {text:{en:'Ask him to bring her Sunday',zh:'请他周日带女儿来'},effects:{harmony:5,reputation:3},flag:'riderFamily',result:{en:'She orders seeds like a tiny empress.',zh:'小姑娘点瓜子的样子，像个小女皇。'}}
   ]},
   rider4:{arc:'rider',title:{en:'The riders’ table',zh:'骑手们的桌子'},body:{en:'The riders offer to paint your signboard in exchange for a permanent warm corner and phone charging.',zh:'骑手们提出帮你重漆招牌，换一个固定的暖和角落和充电插座。'},choices:[
-    {text:{en:'Shake on it',zh:'一言为定'},effects:{harmony:10,reputation:6,money:-180},flag:'riderTable',result:{en:'The new sign is not perfect. It is unmistakably yours.',zh:'新招牌不完美，但一眼就是你的。'}},
+    {text:{en:'Shake on it (¥180)',zh:'一言为定（¥180）'},effects:{harmony:10,reputation:6,money:-180},flag:'riderTable',result:{en:'The new sign is not perfect. It is unmistakably yours.',zh:'新招牌不完美，但一眼就是你的。'}},
     {text:{en:'Keep the old sign',zh:'保留旧招牌'},effects:{culture:6,harmony:3},flag:'riderOldSign',result:{en:'Some names should fade at their own speed.',zh:'有些名字，该按自己的速度褪色。'}}
   ]},
   farmer1:{arc:'farmer',title:{en:'Tea from Mengding',zh:'蒙顶来的茶'},body:{en:'Grower He Qiang arrives with mud on his boots and a sample wrapped in newspaper.',zh:'茶农何强靴子带泥，样品包在报纸里。'},choices:[
     {text:{en:'Taste it blind with regulars',zh:'请熟客盲品'},effects:{culture:5,reputation:3},flag:'farmerTasting',result:{en:'The elders argue for an hour. He Qiang glows.',zh:'老人们争了一小时，何强满脸放光。'}},
-    {text:{en:'Negotiate hard',zh:'狠狠压价'},effects:{money:180,harmony:-3},flag:'farmerHard',result:{en:'You save money. He stops telling you about the mountain.',zh:'你省了钱，他不再跟你讲山上的事。'}}
+    {text:{en:'Negotiate hard (+¥180)',zh:'狠狠压价（+¥180）'},effects:{money:180,harmony:-3},flag:'farmerHard',result:{en:'You save money. He stops telling you about the mountain.',zh:'你省了钱，他不再跟你讲山上的事。'}}
   ]},
   farmer2:{arc:'farmer',title:{en:'A dry spring',zh:'干旱的春天'},body:{en:'The mountain is dry. He Qiang can supply half the usual leaf, or all of a lesser picking.',zh:'山上干旱。何强只能供一半好茶，或者全供次一等的采摘。'},choices:[
-    {text:{en:'Take half, serve honestly',zh:'要一半，诚实待客'},effects:{reputation:5,money:-160},flag:'farmerHalf',result:{en:'A smaller menu, poured with a straighter back.',zh:'菜单短了，腰杆却更直了。'}},
-    {text:{en:'Take the lesser picking',zh:'要次一等的茶'},effects:{money:120,reputation:-3},flag:'farmerLesser',result:{en:'Most guests do not notice. The ones who do, do.',zh:'多数客人没察觉，察觉的人都记得。'}}
+    {text:{en:'Take half, serve honestly (¥160)',zh:'要一半，诚实待客（¥160）'},effects:{reputation:5,money:-160},flag:'farmerHalf',result:{en:'A smaller menu, poured with a straighter back.',zh:'菜单短了，腰杆却更直了。'}},
+    {text:{en:'Take the lesser picking (+¥120)',zh:'要次一等的茶（+¥120）'},effects:{money:120,reputation:-3},flag:'farmerLesser',result:{en:'Most guests do not notice. The ones who do, do.',zh:'多数客人没察觉，察觉的人都记得。'}}
   ]},
   farmer3:{arc:'farmer',title:{en:'His daughter’s question',zh:'他女儿的问题'},body:{en:'He Qiang’s daughter asks why city people pay to sit still. Nobody has a short answer.',zh:'何强的女儿问：城里人为什么花钱坐着不动？没人答得简短。'},choices:[
     {text:{en:'Let the regulars answer',zh:'让熟客们回答'},effects:{culture:7,harmony:4},flag:'farmerQuestion',result:{en:'“Because stillness is where people catch up,” says Teacher Shen.',zh:'“因为人只有停下来，才追得上自己。”沈老师说。'}},
@@ -200,7 +200,7 @@ export const STORIES = {
   ]},
   farmer4:{arc:'farmer',title:{en:'A name on the menu',zh:'菜单上的名字'},body:{en:'He Qiang asks, shyly, whether the menu could say whose hands picked the tea.',zh:'何强有点不好意思地问：菜单上能不能写明这茶是谁采的？'},choices:[
     {text:{en:'Print his name and village',zh:'印上他的名字和村子'},effects:{culture:9,reputation:6,harmony:5},flag:'farmerNamed',result:{en:'Guests start asking for “He Qiang’s cup” by name.',zh:'客人开始点名要“何强那杯”。'}},
-    {text:{en:'Keep the menu simple',zh:'菜单保持简洁'},effects:{money:80,culture:-2},flag:'farmerSimple',result:{en:'Clean design. A missed chance to be remembered.',zh:'版面干净，却错过一次被记住的机会。'}}
+    {text:{en:'Keep the menu simple (+¥80)',zh:'菜单保持简洁（+¥80）'},effects:{money:80,culture:-2},flag:'farmerSimple',result:{en:'Clean design. A missed chance to be remembered.',zh:'版面干净，却错过一次被记住的机会。'}}
   ]},
   barber1:{arc:'barber',title:{en:'Zhou’s wobbling stool',zh:'老周的晃凳子'},body:{en:'Barber Zhou has cut hair under the banyan at the lane mouth for forty-one years. This morning his stool wobbles, and the rain is coming.',zh:'剃头匠老周在巷口黄葛树下摆了四十一年摊。今早他的凳子晃得厉害，雨也要来了。'},choices:[
     {text:{en:'Offer him the dry corner under your eaves',zh:'请他到屋檐下的干角落摆摊'},effects:{harmony:4,culture:2},flag:'barberCorner',result:{en:'He sets up by your door. The lane’s haircuts now come with tea steam.',zh:'他在你门口支起摊子。从此巷子理发，伴着茶香。'}},

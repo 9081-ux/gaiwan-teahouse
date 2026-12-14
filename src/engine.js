@@ -489,7 +489,7 @@ export function dailyReview(state) {
   else if (today.served > 0) lines.push({ en: '“Kind people, but the wait showed.”', zh: '“人很好，就是等得有点久。”' });
   if (today.perfect >= 5) lines.push({ en: 'Regulars are naming the best cups after the weather.', zh: '熟客开始用天气给最好喝的茶起名。' });
   if (today.lost >= 4) lines.push({ en: 'Several parties left at the door; the lane noticed.', zh: '好几桌在门口转身离开，巷子都看见了。' });
-  if (today.net < 0) lines.push({ en: 'The ledger is red, but the room was not empty.', zh: '账本是红的，屋子却不空。' });
+  if (today.cashFlow < 0) lines.push({ en: 'The ledger is red, but the room was not empty.', zh: '账本是红的，屋子却不空。' });
   if (state.culture >= 55) lines.push({ en: 'Someone left a poem under a gaiwan lid.', zh: '有人在碗盖下留了一首诗。' });
   if (!lines.length) lines.push({ en: 'An ordinary day, which is its own kind of victory.', zh: '平常的一天，本身就是一种胜利。' });
   return lines.slice(0, 3);
