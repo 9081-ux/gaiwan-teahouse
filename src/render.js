@@ -687,7 +687,7 @@ export function drawScene(canvas, state, time, selectedPartyId, selectedTableId)
     cachedWindowSize = windowSize;
   }
   const rect = cachedRect;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
   const pixelW = Math.max(320, Math.round(rect.width * dpr));
   const pixelH = Math.max(240, Math.round(rect.height * dpr));
   if (canvas.width !== pixelW || canvas.height !== pixelH) {

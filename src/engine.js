@@ -464,6 +464,7 @@ export function chooseEvent(state, choiceIndex) {
   applyEffects(state, choice.effects);
   if (choice.flag) state.flags[choice.flag] = true;
   if (event.kind === 'story') state.storyDone.push(event.id);
+  checkAchievements(state);
   state.today.eventEffects.push({ id: event.id, choice: choiceIndex, result: choice.result });
   log(state, choice.result.en, choice.result.zh, 'story');
   state.pendingEvent = null;

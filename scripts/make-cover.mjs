@@ -45,7 +45,8 @@ await page.evaluate(() => {
   s.day = 14;
   s.minute = 16 * 60 + 35;
   s.weather = { id: 'sun', name: { en: 'Clear and mild', zh: '晴和' }, demand: 1, patience: 1 };
-  s.upgrades = ['bambooTable', 'galleryTable', 'kettle', 'calligraphy', 'plants', 'stage', 'lanterns', 'cellar'];
+  s.upgrades = ['bambooTable', 'galleryTable', 'kettle', 'calligraphy', 'plants', 'stage', 'lanterns', 'cellar', 'awning', 'bambooChairs'];
+  s.flags = { teacherShelf: true, farmerNamed: true, xiaomanExhibit: true, barberCorner: true, riderDrawing: true, singerFinale: true, teahouseCat: true };
   s.staff = { server: { count: 2, level: 2 }, brewer: { count: 1, level: 2 }, host: { count: 1, level: 1 } };
   const extraTables = [
     { id: 't7', name: { en: 'Bamboo 7', zh: '竹影七' }, zone: 'quiet', capacity: 2, x: 86, y: 62, upgrade: 'bambooTable', partyId: null },
