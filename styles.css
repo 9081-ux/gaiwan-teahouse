@@ -34,6 +34,7 @@ button:focus-visible, [tabindex]:focus-visible {
 }
 .app {
   width: min(1760px, 100%);
+  height: 100dvh;
   min-height: 100dvh;
   margin: 0 auto;
   padding: 12px;
@@ -126,8 +127,8 @@ button:focus-visible, [tabindex]:focus-visible {
   box-shadow: var(--shadow);
   overflow: hidden;
 }
-.stage-panel { display: grid; grid-template-rows: minmax(400px, 1fr) auto; }
-.canvas-wrap { position: relative; min-height: 400px; background: #2f2118; }
+.stage-panel { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; }
+.canvas-wrap { position: relative; min-height: 0; background: #2f2118; }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .phase-banner {
   position: absolute; left: 16px; top: 16px; z-index: 3;
@@ -312,8 +313,8 @@ button:focus-visible, [tabindex]:focus-visible {
   .phase-banner strong { font-size: 17px; }
   .phase-banner span { font-size: 12px; }
   .objective-card { width: min(218px, calc(100% - 32px)); padding: 10px 12px; font-size: 12px; }
-  .stage-panel { grid-template-rows: minmax(340px, 1fr) auto; }
-  .canvas-wrap { min-height: 340px; }
+  .stage-panel { grid-template-rows: minmax(0, 1fr) auto; }
+  .canvas-wrap { min-height: 0; }
   .brew-station { grid-template-columns: minmax(170px,.85fr) minmax(220px,1.5fr) auto; gap: 10px; padding: 12px; }
   .brew-actions { min-width: 132px; }
 }
@@ -325,7 +326,7 @@ button:focus-visible, [tabindex]:focus-visible {
   .brew-actions { min-width: 0; }
 }
 @media (max-width: 980px) {
-  .app { padding: 8px; }
+  .app { padding: 8px; height: auto; }
   .topbar { grid-template-columns: 1fr auto; }
   .day-clock { border: 0; text-align: right; }
   .stats { grid-column: 1 / -1; }
