@@ -630,18 +630,215 @@ export function serialize(state) {
   return JSON.stringify({ ...state, savedAt: new Date().toISOString() });
 }
 
+// --- Save validation --------------------------------------------------------
+// A save is untrusted input (hand-edited, truncated, from an older build).
+// Fundamentally corrupt saves throw; everything else is sanitized field by
+// field against the known data tables so a tampered value can never crash
+// the game or invent money, stock, staff, upgrades or story progress.
+const PHASES = ['setup', 'service', 'event', 'settlement', 'finished'];
+const PARTY_STATUSES = ['waiting', 'seated', 'drinking', 'done', 'lost'];
+const ZONES = ['window', 'courtyard', 'quiet'];
+const DIFFICULTIES = ['relaxed', 'standard', 'hard'];
+const finite = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+const intIn = (v, min, max, fallback) => {
+  const n = finite(v, NaN);
+  return Number.isNaN(n) ? fallback : clamp(Math.floor(n), min, max);
+};
+const numIn = (v, min, max, fallback) => clamp(finite(v, fallback), min, max);
+const bool = v => v === true;
+const textPair = v => (v && typeof v.en === 'string' && typeof v.zh === 'string'
+  ? { en: v.en.slice(0, 500), zh: v.zh.slice(0, 500) } : null);
+
+function sanitizeParty(raw, tableIds) {
+  if (!raw || typeof raw !== 'object') return null;
+  const arch = ARCHETYPES.find(a => a.id === raw.archetype);
+  const tea = teaById(raw.teaId);
+  if (!arch || !tea || typeof raw.id !== 'string' || !raw.id) return null;
+  const status = PARTY_STATUSES.includes(raw.status) ? raw.status : 'waiting';
+  return {
+    id: raw.id.slice(0, 32),
+    archetype: arch.id,
+    size: intIn(raw.size, 1, 8, 2),
+    zone: ZONES.includes(raw.zone) ? raw.zone : arch.zone,
+    status,
+    tableId: typeof raw.tableId === 'string' && tableIds.has(raw.tableId) ? raw.tableId : null,
+    teaId: tea.id,
+    snackId: snackById(raw.snackId) ? raw.snackId : null,
+    patience: numIn(raw.patience, 0, 600, 40),
+    maxPatience: numIn(raw.maxPatience, 1, 600, 60),
+    satisfaction: numIn(raw.satisfaction, 0, 100, 55),
+    quality: raw.quality == null ? null : numIn(raw.quality, 0, 100, null),
+    bill: numIn(raw.bill, 0, 100000, 0),
+    tip: numIn(raw.tip, 0, 100000, 0),
+    lingerLeft: numIn(raw.lingerLeft, 0, 600, 0),
+    refillIn: numIn(raw.refillIn, 0, 600, 0),
+    refillRequested: bool(raw.refillRequested),
+    refillPatience: numIn(raw.refillPatience, 0, 600, 0),
+    refilled: bool(raw.refilled),
+    waitMinutes: numIn(raw.waitMinutes, 0, 1440, 0),
+    arrivedAt: numIn(raw.arrivedAt, 0, 1440, DAY_START),
+    seatScore: numIn(raw.seatScore, -100, 200, 52),
+    color: typeof raw.color === 'string' && /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : arch.color,
+    icon: typeof raw.icon === 'string' && raw.icon.length <= 4 ? raw.icon : arch.icon
+  };
+}
+
+function sanitizeEventRef(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.kind === 'story' && STORIES[raw.id]) return { kind: 'story', id: raw.id };
+  if (raw.kind === 'event' && EVENTS.some(e => e.id === raw.id)) return { kind: 'event', id: raw.id };
+  return null;
+}
+
 export function deserialize(json) {
   const data = typeof json === 'string' ? JSON.parse(json) : json;
-  if (!data || data.version !== SAVE_VERSION || typeof data.day !== 'number' || !Array.isArray(data.tables)) {
+  if (!data || typeof data !== 'object' || data.version !== SAVE_VERSION
+      || typeof data.day !== 'number' || !Number.isFinite(data.day)
+      || !Array.isArray(data.tables)) {
     throw new Error('Unsupported or corrupt save');
   }
-  const base = createGame(data.seed || 20261214);
-  const state = { ...base, ...data };
-  state.tables = data.tables.map(t => ({ ...t }));
-  state.parties = Array.isArray(data.parties) ? data.parties : [];
-  state.journal = Array.isArray(data.journal) ? data.journal : [];
-  state.achievements = Array.isArray(data.achievements) ? data.achievements : [];
+  const difficulty = DIFFICULTIES.includes(data.difficulty) ? data.difficulty : 'standard';
+  const seed = finite(data.seed, 20261214);
+  const base = createGame(seed, difficulty);
+  const state = { ...base };
+
+  state.seed = seed;
+  state.difficulty = difficulty;
+  state.rng = (finite(data.rng, seed) >>> 0);
+  state.day = intIn(data.day, 1, 28, 1);
+  state.phase = PHASES.includes(data.phase) ? data.phase : 'setup';
+  state.minute = numIn(data.minute, 0, 1440, DAY_START);
+  state.speed = [1, 2, 4].includes(data.speed) ? data.speed : 1;
+  state.paused = bool(data.paused);
+  state.money = numIn(data.money, -10000, 1000000, base.money);
+  state.reputation = numIn(data.reputation, 0, 100, base.reputation);
+  state.culture = numIn(data.culture, 0, 100, base.culture);
+  state.harmony = numIn(data.harmony, 0, 100, base.harmony);
+
+  for (const item of [...TEAS, ...SNACKS]) {
+    state.stock[item.id] = intIn(data.stock?.[item.id], 0, 100000, base.stock[item.id]);
+    state.prices[item.id] = numIn(
+      data.prices?.[item.id],
+      Math.ceil(item.price * 0.65), Math.ceil(item.price * 1.75), item.price
+    );
+  }
+  for (const def of STAFF) {
+    const raw = data.staff?.[def.id] || {};
+    const count = intIn(raw.count, 0, def.max, base.staff[def.id].count);
+    state.staff[def.id] = {
+      count,
+      level: count > 0 ? intIn(raw.level, 1, 3, 1) : 0
+    };
+  }
+  state.upgrades = Array.isArray(data.upgrades)
+    ? [...new Set(data.upgrades.filter(id => UPGRADES.some(u => u.id === id)))]
+    : [];
+
+  // Tables are rebuilt from the known layout; only occupancy is carried over.
+  state.tables = TABLE_LAYOUT
+    .filter(t => !t.upgrade || state.upgrades.includes(t.upgrade))
+    .map(t => ({ ...t, partyId: null }));
+  const tableIds = new Set(state.tables.map(t => t.id));
+
+  const seenPartyIds = new Set();
+  state.parties = (Array.isArray(data.parties) ? data.parties : [])
+    .map(raw => sanitizeParty(raw, tableIds))
+    .filter(p => p && !seenPartyIds.has(p.id) && seenPartyIds.add(p.id));
+  // Cross-check occupancy: a seated/drinking party owns its table; conflicts
+  // or missing tables send the party back to the waiting queue.
+  for (const party of state.parties) {
+    if (party.status === 'seated' || party.status === 'drinking') {
+      const table = state.tables.find(t => t.id === party.tableId);
+      if (table && !table.partyId) table.partyId = party.id;
+      else { party.status = 'waiting'; party.tableId = null; }
+    } else {
+      party.tableId = null;
+    }
+  }
+  const maxPartyNum = state.parties.reduce((m, p) => {
+    const n = /^p(\d+)$/.exec(p.id);
+    return n ? Math.max(m, Number(n[1])) : m;
+  }, 0);
+  state.nextPartyId = Math.max(intIn(data.nextPartyId, 1, 1000000, 1), maxPartyNum + 1);
+  state.nextArrival = numIn(data.nextArrival, 0, 1440, DAY_START + 3);
+
+  const weather = WEATHERS.find(w => w.id === data.weather?.id);
+  state.weather = weather || base.weather;
+  state.pendingEvent = sanitizeEventRef(data.pendingEvent);
+  state.eventQueue = (Array.isArray(data.eventQueue) ? data.eventQueue : [])
+    .map(sanitizeEventRef).filter(Boolean).slice(0, 4);
+  if (state.phase === 'event' && !state.pendingEvent) {
+    state.pendingEvent = state.eventQueue.shift() || null;
+    if (!state.pendingEvent) state.phase = 'settlement';
+  }
+  state.flags = {};
+  if (data.flags && typeof data.flags === 'object') {
+    for (const [key, value] of Object.entries(data.flags).slice(0, 64)) {
+      if (/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(key)) state.flags[key] = bool(value);
+    }
+  }
+  state.storyDone = Array.isArray(data.storyDone)
+    ? [...new Set(data.storyDone.filter(id => STORIES[id]))]
+    : [];
+  state.lastEventId = EVENTS.some(e => e.id === data.lastEventId) ? data.lastEventId : null;
+  state.lastAutoRefill = numIn(data.lastAutoRefill, 0, 1440, 0);
+  state.tutorialStep = intIn(data.tutorialStep, 0, 99, 0);
+
+  const rawStats = data.stats || {};
+  state.stats = {
+    served: intIn(rawStats.served, 0, 1000000, 0),
+    lost: intIn(rawStats.lost, 0, 1000000, 0),
+    perfect: intIn(rawStats.perfect, 0, 1000000, 0),
+    revenue: numIn(rawStats.revenue, 0, 10000000, 0),
+    tips: numIn(rawStats.tips, 0, 10000000, 0),
+    days: (Array.isArray(rawStats.days) ? rawStats.days : [])
+      .filter(d => d && typeof d === 'object' && Number.isFinite(d.day)).slice(0, 28)
+  };
+  const rawToday = data.today || {};
+  state.today = {
+    ...base.today,
+    revenue: numIn(rawToday.revenue, 0, 1000000, 0),
+    tips: numIn(rawToday.tips, 0, 1000000, 0),
+    ingredientCost: numIn(rawToday.ingredientCost, 0, 1000000, 0),
+    served: intIn(rawToday.served, 0, 100000, 0),
+    lost: intIn(rawToday.lost, 0, 100000, 0),
+    perfect: intIn(rawToday.perfect, 0, 100000, 0),
+    satisfactionTotal: numIn(rawToday.satisfactionTotal, 0, 10000000, 0),
+    satisfactionCount: intIn(rawToday.satisfactionCount, 0, 100000, 0),
+    wages: numIn(rawToday.wages, 0, 1000000, 0),
+    rent: numIn(rawToday.rent, 0, 1000000, base.today.rent),
+    spoilage: numIn(rawToday.spoilage, 0, 1000000, 0),
+    net: numIn(rawToday.net, -1000000, 1000000, 0),
+    cashFlow: numIn(rawToday.cashFlow, -1000000, 1000000, 0),
+    avgSatisfaction: numIn(rawToday.avgSatisfaction, 0, 100, 0),
+    review: (Array.isArray(rawToday.review) ? rawToday.review : []).map(textPair).filter(Boolean).slice(0, 3),
+    eventEffects: (Array.isArray(rawToday.eventEffects) ? rawToday.eventEffects : [])
+      .filter(e => e && typeof e === 'object').slice(0, 8)
+      .map(e => ({ id: String(e.id || '').slice(0, 40), choice: intIn(e.choice, 0, 9, 0), result: textPair(e.result) }))
+  };
+  state.journal = (Array.isArray(data.journal) ? data.journal : [])
+    .map(item => {
+      const text = textPair(item?.text);
+      return text ? {
+        day: intIn(item.day, 1, 28, state.day),
+        minute: numIn(item.minute, 0, 1440, DAY_START),
+        kind: ['info', 'good', 'bad', 'story'].includes(item.kind) ? item.kind : 'info',
+        text
+      } : null;
+    })
+    .filter(Boolean).slice(0, 80);
+  state.achievements = Array.isArray(data.achievements)
+    ? [...new Set(data.achievements.filter(id => typeof id === 'string' && /^[a-zA-Z]{1,40}$/.test(id)))].slice(0, 32)
+    : [];
   state.newAchievements = [];
+  if (state.phase === 'finished') {
+    const ending = ENDINGS.find(e => e.id === data.ending?.id);
+    state.ending = ending
+      ? { ...ending, score: intIn(data.ending.score, 0, 100, finalScore(state)) }
+      : evaluateEnding(state);
+  } else {
+    state.ending = null;
+  }
   return state;
 }
 

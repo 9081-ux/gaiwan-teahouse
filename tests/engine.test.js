@@ -95,6 +95,72 @@ test('save round-trip preserves progress and rejects corrupt saves', () => {
   assert.equal(restored.money, 1234);
   assert.equal(restored.stats.served, s.stats.served);
   assert.throws(() => deserialize('{"version":999}'));
+  assert.throws(() => deserialize('{"version":1,"day":"two","tables":[]}'));
+  assert.throws(() => deserialize('null'));
+});
+
+test('tampered save fields are sanitized, not trusted', () => {
+  const s = createGame(99);
+  const data = JSON.parse(serialize(s));
+  data.money = '999999';           // wrong type -> default, not invented cash
+  data.reputation = 9999;          // clamped to 100
+  data.culture = -50;              // clamped to 0
+  data.day = 400;                  // clamped to 28
+  data.phase = 'god-mode';         // unknown phase -> setup
+  data.difficulty = 'impossible';  // unknown difficulty -> standard
+  data.stock.jasmine = -10;        // clamped to 0
+  data.stock.reserve = 'lots';     // wrong type -> default 0
+  data.prices.jasmine = 100000;    // clamped to price cap
+  data.staff.server = { count: 99, level: 99 }; // capped by staff definition
+  data.staff.brewer = { count: 0, level: 3 };   // no staff, no level
+  data.upgrades = ['kettle', 'free-money', 'kettle']; // unknown dropped, deduped
+  data.storyDone = ['singer1', 'not-a-story'];
+  data.achievements = ['firstPerfect', '<script>', 42];
+  data.weather = { id: 'meteor-shower' };
+  const restored = deserialize(JSON.stringify(data));
+  assert.equal(restored.money, 3200);
+  assert.equal(restored.reputation, 100);
+  assert.equal(restored.culture, 0);
+  assert.equal(restored.day, 28);
+  assert.equal(restored.phase, 'setup');
+  assert.equal(restored.difficulty, 'standard');
+  assert.equal(restored.stock.jasmine, 0);
+  assert.equal(restored.stock.reserve, 0);
+  assert.ok(restored.prices.jasmine <= Math.ceil(16 * 1.75));
+  assert.equal(restored.staff.server.count, 3);
+  assert.equal(restored.staff.server.level, 3);
+  assert.equal(restored.staff.brewer.level, 0);
+  assert.deepEqual(restored.upgrades, ['kettle']);
+  assert.ok(restored.storyDone.every(id => id !== 'not-a-story'));
+  assert.deepEqual(restored.achievements, ['firstPerfect']);
+  assert.ok(restored.weather && restored.weather.id !== 'meteor-shower');
+});
+
+test('save party/table cross-references are repaired', () => {
+  const s = createGame(7);
+  openDoors(s);
+  for (let i = 0; i < 120 && s.parties.filter(p => p.status === 'waiting').length < 2; i++) tick(s, 1);
+  const waiting = s.parties.filter(p => p.status === 'waiting');
+  assert.ok(waiting.length >= 2);
+  const table = bestTableFor(s, waiting[0]);
+  seatParty(s, waiting[0].id, table.id);
+  const data = JSON.parse(serialize(s));
+  // Forge a second party claiming the same table, plus junk parties.
+  const clone = { ...data.parties.find(p => p.id === waiting[0].id), id: 'p999' };
+  data.parties.push(clone);
+  data.parties.push({ id: 'bad1', archetype: 'aliens', teaId: 'jasmine', status: 'seated' });
+  data.parties.push({ id: 'bad2', archetype: 'elders', teaId: 'moonshine', status: 'seated' });
+  data.parties.push(null, 'junk');
+  data.tables = data.tables.map(t => ({ ...t, partyId: 'p999' }));
+  const restored = deserialize(JSON.stringify(data));
+  assert.ok(!restored.parties.some(p => p.id === 'bad1' || p.id === 'bad2'));
+  const owners = restored.tables.filter(t => t.partyId);
+  assert.equal(owners.length, 1, 'exactly one table is occupied');
+  const seated = restored.parties.filter(p => p.status === 'seated');
+  assert.equal(seated.length, 1);
+  assert.equal(owners[0].partyId, seated[0].id);
+  assert.equal(seated[0].tableId, owners[0].id);
+  assert.ok(restored.nextPartyId > 999);
 });
 
 test('a competent 28-day run reaches an ending without soft-locking', () => {
