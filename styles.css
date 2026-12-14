@@ -282,7 +282,7 @@ button:focus-visible, [tabindex]:focus-visible {
   padding: clamp(22px, 4vw, 42px);
 }
 .modal .eyebrow { color: var(--bamboo-dark); text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 900; }
-.modal h2 { margin: 6px 0 10px; font-family: Georgia, "Songti SC", serif; font-size: clamp(30px, 5vw, 52px); line-height: 1.02; }
+.modal h2 { margin: 6px 0 10px; font-family: Georgia, "Songti SC", serif; font-size: clamp(28px, 4.5vw, 44px); line-height: 1.02; }
 .modal p { line-height: 1.65; color: #4b382a; }
 .modal .lede { font-size: 17px; }
 .choice-list { display: grid; gap: 10px; margin-top: 20px; }
@@ -298,8 +298,8 @@ button:focus-visible, [tabindex]:focus-visible {
 .report-item { padding: 13px; border: 1px solid var(--line); border-radius: 15px; background: rgba(255,255,255,.45); }
 .report-item label { display: block; color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
 .report-item strong { display: block; margin-top: 3px; font-size: 21px; }
-.how-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin: 18px 0; }
-.how-card { padding: 14px; border-radius: 16px; background: rgba(255,255,255,.48); border: 1px solid var(--line); }
+.how-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin: 14px 0; }
+.how-card { padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.48); border: 1px solid var(--line); }
 .how-card b { display: block; margin-bottom: 5px; }
 .how-card span { color: var(--ink-2); font-size: 13px; line-height: 1.5; }
 

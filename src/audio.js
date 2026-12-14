@@ -69,6 +69,30 @@ export class TeaAudio {
   coin() { this.tone(1568, 0.09, 'square', 0.025); this.tone(2093, 0.13, 'square', 0.02, null, 0.055); }
   bad() { this.tone(220, 0.24, 'triangle', 0.055, 164); }
   event() { [523, 659, 784].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.04, null, i * 0.09)); }
+  // A neighbour's story beat: lower and warmer than a random event.
+  story() {
+    [392, 523, 659].forEach((f, i) => this.tone(f, 0.42, 'triangle', 0.038, null, i * 0.13));
+    this.tone(196, 0.7, 'sine', 0.03, null, 0.05);
+  }
+  // Evening settlement: abacus beads, then a coin if the day paid.
+  settle(good = true) {
+    for (let i = 0; i < 5; i++) this.noise(0.05, 0.03, 3200, i * 0.09);
+    if (good) { this.coin(); }
+    else this.tone(196, 0.5, 'triangle', 0.04, 147, 0.5);
+  }
+  // The Lantern Tea Gathering: a slow warm chord.
+  ending() {
+    [261.6, 329.6, 392, 523.3].forEach((f, i) => this.tone(f, 1.4, 'sine', 0.045, null, i * 0.16));
+    [784, 988].forEach((f, i) => this.tone(f, 0.8, 'triangle', 0.025, null, 0.7 + i * 0.14));
+  }
+  achievement() { [659, 784, 988, 1319].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.04, null, i * 0.08)); }
+  // A party arriving at a quiet door; kept very soft.
+  doorBell() {
+    this.tone(1319, 0.35, 'sine', 0.022);
+    this.tone(988, 0.45, 'sine', 0.018, null, 0.16);
+  }
+  // Someone leaves without tea.
+  lostGuest() { this.tone(330, 0.4, 'triangle', 0.035, 247); }
   startAmbient() {
     if (!this.ensure() || this.ambientTimer) return;
     const chirp = () => {
@@ -79,9 +103,19 @@ export class TeaAudio {
       this.ambientTimer = setTimeout(chirp, 2600 + Math.random() * 5200);
     };
     chirp();
+    // The room itself: a distant cup, a murmur swell, kept under the birds.
+    const room = () => {
+      if (!this.enabled) return;
+      if (Math.random() < 0.55) this.tone(1500 + Math.random() * 700, 0.14, 'sine', 0.008);
+      else this.noise(1.6, 0.006, 520);
+      this.roomTimer = setTimeout(room, 4200 + Math.random() * 7000);
+    };
+    this.roomTimer = setTimeout(room, 3000);
   }
   stopAmbient() {
     if (this.ambientTimer) clearTimeout(this.ambientTimer);
+    if (this.roomTimer) clearTimeout(this.roomTimer);
     this.ambientTimer = null;
+    this.roomTimer = null;
   }
 }

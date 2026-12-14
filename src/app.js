@@ -48,9 +48,13 @@ let modalReturnFocus = null;
 let confirmOrigin = null;
 let lastPhase = state.phase;
 let tickCount = 0;
+let prevWaiting = 0;
+let prevLost = state.stats.lost;
 let toastTimer = null;
 let pointerDownInUI = false;
 let brewSignature = '';
+let headerSignature = '';
+let bannerSignature = '';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const $ = selector => document.querySelector(selector);
@@ -162,31 +166,40 @@ function renderHeader() {
   els.day.textContent = lang === 'zh' ? `第 ${state.day} / 28 天` : `Day ${state.day} / 28`;
   els.clock.textContent = clockLabel(state.minute);
   els.weather.textContent = local(lang, state.weather?.name);
-  const stats = [
-    [t(lang, 'money'), money(state.money), Math.max(0, Math.min(100, state.money / 90))],
-    [t(lang, 'reputation'), Math.round(state.reputation), state.reputation],
-    [t(lang, 'culture'), Math.round(state.culture), state.culture],
-    [t(lang, 'harmony'), Math.round(state.harmony), state.harmony]
-  ];
-  els.stats.innerHTML = stats.map(([label, value, pct]) => `
-    <div class="stat"><label>${esc(label)}</label><strong>${esc(value)}</strong>
-    <div class="meter"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div></div>`).join('');
+  // Rebuilding the stat meters and tab labels every 250ms tick costs frames;
+  // only rebuild when a displayed value actually changes.
+  const signature = [lang, activeTab, Math.round(state.money), Math.round(state.reputation),
+    Math.round(state.culture), Math.round(state.harmony)].join('|');
+  if (signature !== headerSignature) {
+    headerSignature = signature;
+    const stats = [
+      [t(lang, 'money'), money(state.money), Math.max(0, Math.min(100, state.money / 90))],
+      [t(lang, 'reputation'), Math.round(state.reputation), state.reputation],
+      [t(lang, 'culture'), Math.round(state.culture), state.culture],
+      [t(lang, 'harmony'), Math.round(state.harmony), state.harmony]
+    ];
+    els.stats.innerHTML = stats.map(([label, value, pct]) => `
+      <div class="stat"><label>${esc(label)}</label><strong>${esc(value)}</strong>
+      <div class="meter"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div></div>`).join('');
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.textContent = t(lang, tab.dataset.tab);
+      tab.classList.toggle('active', tab.dataset.tab === activeTab);
+      tab.setAttribute('aria-selected', String(tab.dataset.tab === activeTab));
+    });
+    els.footer.textContent = t(lang, 'controls');
+  }
   els.pause.textContent = state.paused ? '▶' : 'Ⅱ';
   els.pause.title = state.paused ? t(lang, 'resumed') : t(lang, 'paused');
   els.speed.textContent = `${state.speed}×`;
   els.sound.textContent = audio.enabled ? '♪' : '∅';
   els.lang.textContent = lang === 'en' ? '中文' : 'EN';
-  document.querySelectorAll('.tab').forEach(tab => {
-    tab.textContent = t(lang, tab.dataset.tab);
-    tab.classList.toggle('active', tab.dataset.tab === activeTab);
-    tab.setAttribute('aria-selected', String(tab.dataset.tab === activeTab));
-  });
-  els.footer.textContent = t(lang, 'controls');
 }
 
 function nextStepText() {
   const party = selectedParty();
   if (state.phase === 'setup') return t(lang, 'tutorialManage');
+  if (state.phase === 'event') return t(lang, 'tutorialEvent');
+  if (state.phase === 'settlement') return t(lang, 'tutorialSettle');
   if (state.phase !== 'service') return t(lang, 'dayGoal');
   if (party?.status === 'waiting') {
     const best = bestTableFor(state, party);
@@ -207,14 +220,18 @@ function nextStepText() {
 
 function renderBanner() {
   const [title, body] = phaseText();
-  els.banner.innerHTML = `<strong>${esc(title)}</strong><span>${esc(body)}</span>`;
   const waiting = waitingParties().length;
   const orders = seatedParties().length + refillParties().length;
   const goal = state.day === 28 ? t(lang, 'finalDay') : [7, 14, 21].includes(state.day) ? t(lang, 'festival') : t(lang, 'dayGoal');
+  const next = nextStepText();
+  const signature = [lang, state.phase, state.day, title, body, goal, next, waiting, orders].join('|');
+  if (signature === bannerSignature) return;
+  bannerSignature = signature;
+  els.banner.innerHTML = `<strong>${esc(title)}</strong><span>${esc(body)}</span>`;
   els.objective.innerHTML = `
     <h3>${esc(t(lang, 'objective'))}</h3>
     <ul>
-      <li class="next-step"><b>${esc(t(lang, 'nextStep'))}</b> ${esc(nextStepText())}</li>
+      <li class="next-step"><b>${esc(t(lang, 'nextStep'))}</b> ${esc(next)}</li>
       <li>${esc(goal)}</li>
       <li>${esc(t(lang, 'waiting'))}: <b>${waiting}</b> · ${esc(t(lang, 'orders'))}: <b>${orders}</b></li>
     </ul>`;
@@ -605,6 +622,7 @@ function showWelcome() {
       <article class="how-card"><b>${esc(t(lang, 'howSeat'))}</b><span>${esc(t(lang, 'howSeatBody'))}</span></article>
       <article class="how-card"><b>${esc(t(lang, 'howBrew'))}</b><span>${esc(t(lang, 'howBrewBody'))}</span></article>
       <article class="how-card"><b>${esc(t(lang, 'howManage'))}</b><span>${esc(t(lang, 'howManageBody'))}</span></article>
+      <article class="how-card"><b>${esc(t(lang, 'howDay'))}</b><span>${esc(t(lang, 'howDayBody'))}</span></article>
     </div>
     <p class="muted">${esc(t(lang, 'controls'))}</p>
     ${!hadSave ? `<div class="temp-row" role="group" aria-label="${esc(t(lang, 'difficulty'))}"><span class="muted" style="align-self:center">${esc(t(lang, 'difficulty'))}</span>${['relaxed','standard','hard'].map(d => `<button type="button" class="chip-btn ${pendingDifficulty === d ? 'active' : ''}" data-difficulty="${d}" aria-pressed="${pendingDifficulty === d}">${esc(t(lang, d))}</button>`).join('')}</div>` : ''}
@@ -645,6 +663,7 @@ function showHelp() {
       <article class="how-card"><b>${esc(t(lang, 'howSeat'))}</b><span>${esc(t(lang, 'howSeatBody'))}</span></article>
       <article class="how-card"><b>${esc(t(lang, 'howBrew'))}</b><span>${esc(t(lang, 'howBrewBody'))}</span></article>
       <article class="how-card"><b>${esc(t(lang, 'howManage'))}</b><span>${esc(t(lang, 'howManageBody'))}</span></article>
+      <article class="how-card"><b>${esc(t(lang, 'howDay'))}</b><span>${esc(t(lang, 'howDayBody'))}</span></article>
     </div>
     <p>${esc(t(lang, 'controls'))}</p>
     <div class="modal-actions"><button class="btn primary" id="help-close" type="button">${esc(t(lang, 'close'))}</button>
@@ -686,7 +705,7 @@ function showConfirmNew() {
 function showEvent() {
   const event = currentEvent(state);
   if (!event) return;
-  audio.event();
+  if (event.kind === 'story') audio.story(); else audio.event();
   showModal(`
     <div class="eyebrow">${esc(event.kind === 'story' ? t(lang, 'story') : t(lang, 'event'))} · ${lang === 'zh' ? `第 ${state.day} 天` : `Day ${state.day}`}</div>
     <h2>${esc(local(lang, event.title))}</h2>
@@ -719,6 +738,7 @@ function reportItem(label, value) {
 }
 function showSettlement() {
   const today = state.today;
+  audio.settle(today.net >= 0);
   showModal(`
     <div class="eyebrow">${lang === 'zh' ? `第 ${state.day} 天` : `Day ${state.day}`}</div>
     <h2>${esc(t(lang, 'settlementTitle'))}</h2>
@@ -748,6 +768,7 @@ function showSettlement() {
 
 function showEnding() {
   const ending = state.ending;
+  audio.ending();
   showModal(`
     <div class="eyebrow">${esc(t(lang, 'finishedTitle'))}</div>
     <h2>${esc(local(lang, ending.title))}</h2>
@@ -905,6 +926,14 @@ setInterval(() => {
     tick(state, state.speed);
     tickCount++;
     ensureSelection();
+    // Ambient feedback, only once the player has enabled audio by acting.
+    if (audio.ctx && audio.enabled) {
+      const waitingNow = waitingParties().length;
+      if (prevWaiting === 0 && waitingNow > 0) audio.doorBell();
+      prevWaiting = waitingNow;
+      if (state.stats.lost > prevLost) audio.lostGuest();
+      prevLost = state.stats.lost;
+    }
     // If the locked brew target walked out mid-pour, cancel the needle.
     if (needleRunning && partyById(state, brewTargetId)?.status !== 'seated') {
       needleRunning = false; brewTargetId = null; brewSignature = '';
@@ -914,7 +943,9 @@ setInterval(() => {
     renderBanner();
     if (!pointerDownInUI) {
       withFocusPreserved(() => {
-        if (tickCount % 2 === 0) renderPanel();
+        // Panel rebuilds are the priciest DOM work; once a second is plenty
+        // for patience bars, while header/banner/brew stay on the fast tick.
+        if (tickCount % 4 === 0) renderPanel();
         if (!needleRunning) renderBrew();
       });
     }
@@ -922,7 +953,7 @@ setInterval(() => {
     if (state.newAchievements.length) {
       const id = state.newAchievements.shift();
       const achievement = ACHIEVEMENTS.find(a => a.id === id);
-      if (achievement) { audio.event(); toast(`${t(lang, 'achievementUnlocked')}: ${local(lang, achievement.name)}`); }
+      if (achievement) { audio.achievement(); toast(`${t(lang, 'achievementUnlocked')}: ${local(lang, achievement.name)}`); }
     }
     afterPhaseChange();
   }
