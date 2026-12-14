@@ -198,6 +198,7 @@ function renderBrew() {
 }
 
 function toggleBrew() {
+  if (state.paused) { toast(t(lang, 'pausedLocked')); return; }
   ensureSelection();
   const party = selectedParty()?.status === 'seated' ? selectedParty() : seatedParties()[0];
   if (!party) return;
@@ -224,6 +225,7 @@ function toggleBrew() {
 }
 
 function doRefill() {
+  if (state.paused) { toast(t(lang, 'pausedLocked')); return; }
   const party = selectedParty()?.refillRequested ? selectedParty() : refillParties()[0];
   if (!party) return;
   const result = refillParty(state, party.id);

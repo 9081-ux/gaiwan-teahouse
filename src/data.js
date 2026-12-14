@@ -1,19 +1,19 @@
 export const TEAS = [
-  { id:'jasmine', name:{en:'Jasmine Green', zh:'茉莉花茶'}, price:16, cost:7, temp:'warm', ideal:[42,68], unlock:1, note:{en:'Bright, familiar, endlessly refillable.', zh:'清亮亲切，越续越有滋味。'} },
-  { id:'maofeng', name:{en:'Mengding Maofeng', zh:'蒙顶毛峰'}, price:24, cost:11, temp:'warm', ideal:[46,70], unlock:1, note:{en:'Chestnut sweetness from Mengding Mountain.', zh:'蒙顶山气，栗香回甘。'} },
-  { id:'biluochun', name:{en:'Biluochun', zh:'碧螺春'}, price:28, cost:13, temp:'cool', ideal:[34,58], unlock:1, note:{en:'Delicate spirals; too much heat bruises it.', zh:'卷曲细嫩，忌沸水直冲。'} },
-  { id:'puer', name:{en:'Aged Pu-erh', zh:'陈年普洱'}, price:26, cost:12, temp:'boiling', ideal:[58,84], unlock:1, note:{en:'Dark, patient, made for long conversations.', zh:'沉稳耐泡，宜长谈。'} },
-  { id:'oolong', name:{en:'Tieguanyin Oolong', zh:'铁观音'}, price:30, cost:14, temp:'boiling', ideal:[54,80], unlock:6, note:{en:'Orchid aroma and a clean mineral finish.', zh:'兰香清冽，喉韵干净。'} },
-  { id:'white', name:{en:'White Peony', zh:'白牡丹'}, price:32, cost:15, temp:'cool', ideal:[36,60], unlock:10, note:{en:'Soft hay, apricot, quiet confidence.', zh:'毫香杏韵，温润安静。'} },
-  { id:'red', name:{en:'Gongfu Red Tea', zh:'工夫红茶'}, price:34, cost:16, temp:'warm', ideal:[48,74], unlock:15, note:{en:'Honeyed and generous, best shared slowly.', zh:'蜜香醇厚，宜慢慢分饮。'} },
-  { id:'reserve', name:{en:'Old-Tree Reserve', zh:'古树珍藏'}, price:52, cost:26, temp:'boiling', ideal:[62,86], unlock:21, note:{en:'A small cake kept for people who notice.', zh:'小小一饼，只待懂茶的人。'} }
+  { id:'jasmine', name:{en:'Jasmine Green', zh:'茉莉花茶'}, price:16, cost:9, temp:'warm', ideal:[42,68], unlock:1, note:{en:'Bright, familiar, endlessly refillable.', zh:'清亮亲切，越续越有滋味。'} },
+  { id:'maofeng', name:{en:'Mengding Maofeng', zh:'蒙顶毛峰'}, price:24, cost:14, temp:'warm', ideal:[46,70], unlock:1, note:{en:'Chestnut sweetness from Mengding Mountain.', zh:'蒙顶山气，栗香回甘。'} },
+  { id:'biluochun', name:{en:'Biluochun', zh:'碧螺春'}, price:28, cost:16, temp:'cool', ideal:[34,58], unlock:1, note:{en:'Delicate spirals; too much heat bruises it.', zh:'卷曲细嫩，忌沸水直冲。'} },
+  { id:'puer', name:{en:'Aged Pu-erh', zh:'陈年普洱'}, price:26, cost:15, temp:'boiling', ideal:[58,84], unlock:1, note:{en:'Dark, patient, made for long conversations.', zh:'沉稳耐泡，宜长谈。'} },
+  { id:'oolong', name:{en:'Tieguanyin Oolong', zh:'铁观音'}, price:30, cost:20, temp:'boiling', ideal:[54,80], unlock:5, note:{en:'Orchid aroma and a clean mineral finish.', zh:'兰香清冽，喉韵干净。'} },
+  { id:'white', name:{en:'White Peony', zh:'白牡丹'}, price:32, cost:21, temp:'cool', ideal:[36,60], unlock:9, note:{en:'Soft hay, apricot, quiet confidence.', zh:'毫香杏韵，温润安静。'} },
+  { id:'red', name:{en:'Gongfu Red Tea', zh:'工夫红茶'}, price:34, cost:24, temp:'warm', ideal:[48,74], unlock:13, note:{en:'Honeyed and generous, best shared slowly.', zh:'蜜香醇厚，宜慢慢分饮。'} },
+  { id:'reserve', name:{en:'Old-Tree Reserve', zh:'古树珍藏'}, price:52, cost:38, temp:'boiling', ideal:[62,86], unlock:17, note:{en:'A small cake kept for people who notice.', zh:'小小一饼，只待懂茶的人。'} }
 ];
 
 export const SNACKS = [
-  { id:'seeds', name:{en:'Roasted Seeds', zh:'瓜子'}, price:8, cost:4, unlock:1 },
-  { id:'peanuts', name:{en:'Sichuan Peanuts', zh:'怪味花生'}, price:10, cost:5, unlock:1 },
-  { id:'cake', name:{en:'Osmanthus Cake', zh:'桂花糕'}, price:14, cost:7, unlock:5 },
-  { id:'dumpling', name:{en:'Zhong Dumplings', zh:'钟水饺'}, price:18, cost:9, unlock:12 }
+  { id:'seeds', name:{en:'Roasted Seeds', zh:'瓜子'}, price:8, cost:5, unlock:1 },
+  { id:'peanuts', name:{en:'Sichuan Peanuts', zh:'怪味花生'}, price:10, cost:6, unlock:1 },
+  { id:'cake', name:{en:'Osmanthus Cake', zh:'桂花糕'}, price:14, cost:9, unlock:5 },
+  { id:'dumpling', name:{en:'Zhong Dumplings', zh:'钟水饺'}, price:18, cost:11, unlock:12 }
 ];
 
 export const TABLE_LAYOUT = [
@@ -39,20 +39,20 @@ export const ARCHETYPES = [
 ];
 
 export const STAFF = [
-  { id:'server', name:{en:'Server', zh:'堂倌'}, hire:520, wage:150, max:3, desc:{en:'Guests wait more patiently; tips rise.', zh:'客人更耐心，小费更高。'} },
-  { id:'brewer', name:{en:'Tea brewer', zh:'茶博士'}, hire:720, wage:215, max:2, desc:{en:'Widens the perfect-brew window and lifts quality.', zh:'扩大完美冲泡区间并提升品质。'} },
-  { id:'host', name:{en:'Host', zh:'掌柜帮手'}, hire:610, wage:175, max:2, desc:{en:'Queue patience and harmony improve.', zh:'候座耐心与和气提升。'} }
+  { id:'server', name:{en:'Server', zh:'堂倌'}, hire:260, wage:70, max:3, desc:{en:'Guests wait more patiently; tips rise; two servers auto-refill.', zh:'客人更耐心，小费更高；两名堂倌会自动续水。'} },
+  { id:'brewer', name:{en:'Tea brewer', zh:'茶博士'}, hire:320, wage:80, max:2, desc:{en:'Widens the perfect-brew window and lifts quality.', zh:'扩大完美冲泡区间并提升品质。'} },
+  { id:'host', name:{en:'Host', zh:'掌柜帮手'}, hire:320, wage:80, max:2, desc:{en:'Queue patience, demand and daily harmony improve.', zh:'候座耐心、客流与每日和气提升。'} }
 ];
 
 export const UPGRADES = [
-  { id:'bambooTable', name:{en:'Bamboo corner table', zh:'竹影小桌'}, cost:1050, desc:{en:'Add a quiet two-seat table.', zh:'新增一张静角双人桌。'} },
-  { id:'galleryTable', name:{en:'Gallery long table', zh:'回廊长桌'}, cost:1850, desc:{en:'Add a six-seat gathering table.', zh:'新增一张六人长桌。'} },
-  { id:'kettle', name:{en:'Copper kettle', zh:'铜壶'}, cost:1250, desc:{en:'Brew quality +6 and fewer harsh cups.', zh:'冲泡品质 +6，苦涩更少。'} },
-  { id:'calligraphy', name:{en:'Calligraphy wall', zh:'字画墙'}, cost:1100, desc:{en:'Culture grows faster; poets linger.', zh:'文化增长更快，文人更愿久坐。'} },
-  { id:'plants', name:{en:'Courtyard greens', zh:'庭院绿植'}, cost:900, desc:{en:'Harmony and patience improve.', zh:'和气与耐心提升。'} },
-  { id:'stage', name:{en:'Small storytelling stage', zh:'小书场'}, cost:2350, desc:{en:'Story events have stronger effects.', zh:'故事事件效果更强。'} },
-  { id:'lanterns', name:{en:'Lantern canopy', zh:'灯笼天棚'}, cost:1550, desc:{en:'Evening demand and festival score rise.', zh:'傍晚客流与节庆评价提升。'} },
-  { id:'cellar', name:{en:'Dry tea cellar', zh:'干仓茶窖'}, cost:1350, desc:{en:'Spoilage halves; premium tea keeps better.', zh:'损耗减半，好茶更耐存。'} }
+  { id:'bambooTable', name:{en:'Bamboo corner table', zh:'竹影小桌'}, cost:1500, desc:{en:'Add a quiet two-seat table.', zh:'新增一张静角双人桌。'} },
+  { id:'galleryTable', name:{en:'Gallery long table', zh:'回廊长桌'}, cost:2400, desc:{en:'Add a six-seat gathering table.', zh:'新增一张六人长桌。'} },
+  { id:'kettle', name:{en:'Copper kettle', zh:'铜壶'}, cost:700, desc:{en:'Brew quality +6 and fewer harsh cups.', zh:'冲泡品质 +6，苦涩更少。'} },
+  { id:'calligraphy', name:{en:'Calligraphy wall', zh:'字画墙'}, cost:650, desc:{en:'Culture grows faster; poets linger.', zh:'文化增长更快，文人更愿久坐。'} },
+  { id:'plants', name:{en:'Courtyard greens', zh:'庭院绿植'}, cost:520, desc:{en:'Harmony and patience improve.', zh:'和气与耐心提升。'} },
+  { id:'stage', name:{en:'Small storytelling stage', zh:'小书场'}, cost:1400, desc:{en:'Story events have stronger effects.', zh:'故事事件效果更强。'} },
+  { id:'lanterns', name:{en:'Lantern canopy', zh:'灯笼天棚'}, cost:900, desc:{en:'Evening demand rises; the lane glows.', zh:'傍晚客流提升，巷子亮起来。'} },
+  { id:'cellar', name:{en:'Dry tea cellar', zh:'干仓茶窖'}, cost:780, desc:{en:'Spoilage halves; premium tea keeps better.', zh:'损耗减半，好茶更耐存。'} }
 ];
 
 export const WEATHERS = [
@@ -65,7 +65,7 @@ export const WEATHERS = [
 
 export const EVENTS = [
   { id:'rainRoof', title:{en:'A leak over Table 5', zh:'五号桌上方漏雨'}, body:{en:'Rain finds a crack in the old tiles. A basin would work, but everyone would hear every drop.', zh:'雨水从旧瓦缝里钻进来。放个盆能接住，可每一滴都听得清清楚楚。'}, choices:[
-    { text:{en:'Repair it properly (¥180)', zh:'请人修好（¥180）'}, effects:{money:-420, harmony:4, reputation:2}, result:{en:'The roofer leaves tea dust on his shoes and a dry ceiling behind him.', zh:'修瓦师傅鞋上沾着茶灰，屋顶从此干爽。'} },
+    { text:{en:'Repair it properly (¥420)', zh:'请人修好（¥420）'}, effects:{money:-420, harmony:4, reputation:2}, result:{en:'The roofer leaves tea dust on his shoes and a dry ceiling behind him.', zh:'修瓦师傅鞋上沾着茶灰，屋顶从此干爽。'} },
     { text:{en:'Set out a copper basin', zh:'摆一只铜盆接雨'}, effects:{culture:3, harmony:-2}, result:{en:'By afternoon, two elders are timing their chess moves to the drips.', zh:'到了下午，两位老人竟合着滴水声落子。'} }
   ]},
   { id:'lostWallet', title:{en:'A wallet under the bench', zh:'长凳下的钱包'}, body:{en:'Inside: ¥240, a bus card, and a photograph worn soft at the edges.', zh:'里面有 240 元、一张公交卡，还有一张边缘磨软的照片。'}, choices:[
@@ -73,7 +73,7 @@ export const EVENTS = [
     { text:{en:'Ask regulars to spread the word', zh:'请熟客帮忙打听'}, effects:{reputation:3, culture:2}, result:{en:'Three phone calls later, half the lane knows your teahouse is honest.', zh:'三个电话之后，半条巷子都知道这家茶馆靠谱。'} }
   ]},
   { id:'teaPrice', title:{en:'The spring tea costs more', zh:'春茶涨价了'}, body:{en:'Your supplier apologises: rain delayed the picking, and every good leaf is spoken for.', zh:'供货商连连道歉：雨水误了采摘，好叶子都有人订了。'}, choices:[
-    { text:{en:'Pay for quality (¥160)', zh:'加钱保品质（¥160）'}, effects:{money:-360, reputation:3}, result:{en:'The first cup smells like a hillside after rain.', zh:'第一杯茶，满是雨后山坡的味道。'} },
+    { text:{en:'Pay for quality (¥360)', zh:'加钱保品质（¥360）'}, effects:{money:-360, reputation:3}, result:{en:'The first cup smells like a hillside after rain.', zh:'第一杯茶，满是雨后山坡的味道。'} },
     { text:{en:'Blend carefully this week', zh:'这周仔细拼配'}, effects:{culture:2, reputation:-1}, result:{en:'Not the same leaf, but the hand that brews it is honest.', zh:'叶子不同了，冲茶的手还是诚实的。'} }
   ]},
   { id:'schoolVisit', title:{en:'A class wants to visit', zh:'一个班想来研学'}, body:{en:'Twenty children, one teacher, and a worksheet about “old Chengdu”.', zh:'二十个孩子、一位老师，还有一张关于“老成都”的研学单。'}, choices:[

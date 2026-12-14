@@ -34,7 +34,7 @@ export const TEXT = {
     dayGoal: 'Serve well; protect reputation, culture and harmony.', festival: 'Market-day crowd expected.', finalDay: 'Today decides the gathering.',
     orderTea: 'orders', withSnack: 'with', bill: 'bill', seatScore: 'seat fit', waitingFor: 'waiting', minutes: 'min',
     choose: 'Choose', result: 'What happened', continue: 'Continue', story: 'Story', event: 'Event',
-    noJournal: 'Nothing written yet.', currentSave: 'Current save', dayOf: 'of', refill: 'Refill hot water', refillWaiting: 'Refill requested', achievements: 'Achievements', difficulty: 'Difficulty', relaxed: 'Relaxed', standard: 'Standard', hard: 'Hard', dailyReview: 'What the lane said', achievementUnlocked: 'Achievement unlocked'
+    noJournal: 'Nothing written yet.', currentSave: 'Current save', dayOf: 'of', refill: 'Refill hot water', refillWaiting: 'Refill requested', achievements: 'Achievements', difficulty: 'Difficulty', relaxed: 'Relaxed', standard: 'Standard', hard: 'Hard', dailyReview: 'What the lane said', achievementUnlocked: 'Achievement unlocked', cashFlow: 'Cash flow today', ingredientNote: 'Ingredients are paid when you buy stock; the net line values what was used and spoiled.', pausedLocked: 'Paused — press P to resume before seating or brewing.'
   },
   zh: {
     subtitle: '成都茶馆 · A Chengdu Teahouse', day: '第', money: '现金', reputation: '声望', culture: '文化', harmony: '和气',
@@ -71,7 +71,7 @@ export const TEXT = {
     dayGoal: '好好待客，护住声望、文化与和气。', festival: '今天赶场，人会很多。', finalDay: '今天决定茶叙的结局。',
     orderTea: '点', withSnack: '配', bill: '账单', seatScore: '座位契合', waitingFor: '已等', minutes: '分钟',
     choose: '请选择', result: '后来', continue: '继续', story: '故事', event: '事件',
-    noJournal: '还没有记录。', currentSave: '当前存档', dayOf: '/', refill: '添热水', refillWaiting: '请求续水', achievements: '成就', difficulty: '难度', relaxed: '悠闲', standard: '标准', hard: '忙碌', dailyReview: '巷子里怎么说', achievementUnlocked: '成就解锁'
+    noJournal: '还没有记录。', currentSave: '当前存档', dayOf: '/', refill: '添热水', refillWaiting: '请求续水', achievements: '成就', difficulty: '难度', relaxed: '悠闲', standard: '标准', hard: '忙碌', dailyReview: '巷子里怎么说', achievementUnlocked: '成就解锁', cashFlow: '今日现金流', ingredientNote: '原料在进货时付款；净收益按实际消耗与损耗估值。', pausedLocked: '已暂停——按 P 恢复后才能入座或冲泡。'
   }
 };
 

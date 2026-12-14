@@ -48,7 +48,7 @@ export function createGame(seed = 20261214, difficulty = 'standard') {
     minute: DAY_START,
     speed: 1,
     paused: false,
-    money: difficulty === 'relaxed' ? 3400 : difficulty === 'hard' ? 1900 : 2600,
+    money: difficulty === 'relaxed' ? 4000 : difficulty === 'hard' ? 2400 : 3200,
     reputation: difficulty === 'hard' ? 36 : 42,
     culture: 18,
     harmony: 55,
@@ -78,7 +78,9 @@ export function createGame(seed = 20261214, difficulty = 'standard') {
     ending: null,
     achievements: [],
     newAchievements: [],
-    tutorialStep: 0
+    tutorialStep: 0,
+    lastEventId: null,
+    lastAutoRefill: 0
   };
   beginDay(state, true);
   log(state, 'You unlock the old teahouse. Dust, bamboo, and somebody’s forgotten chess piece.', '你打开旧茶馆的门。灰尘、竹椅，还有一枚被人遗忘的棋子。', 'story');
@@ -88,7 +90,7 @@ export function createGame(seed = 20261214, difficulty = 'standard') {
 function freshToday(state) {
   return {
     revenue: 0, tips: 0, ingredientCost: 0, served: 0, lost: 0, perfect: 0,
-    satisfactionTotal: 0, satisfactionCount: 0, wages: 0, rent: state.difficulty === 'hard' ? 540 : state.difficulty === 'relaxed' ? 390 : 460, spoilage: 0,
+    satisfactionTotal: 0, satisfactionCount: 0, wages: 0, rent: state.difficulty === 'hard' ? 680 : state.difficulty === 'relaxed' ? 440 : 520, spoilage: 0,
     eventEffects: []
   };
 }
@@ -106,7 +108,9 @@ export function beginDay(state, first = false) {
   const storyId = STORY_DAYS[state.day];
   if (storyId && !state.storyDone.includes(storyId)) state.eventQueue.push({ kind: 'story', id: storyId });
   if (!first && state.day > 1 && nextRandom(state) < 0.72) {
-    const event = pick(state, EVENTS);
+    const pool = EVENTS.filter(e => e.id !== state.lastEventId);
+    const event = pick(state, pool.length ? pool : EVENTS);
+    state.lastEventId = event.id;
     state.eventQueue.push({ kind: 'event', id: event.id });
   }
   return state;
@@ -120,11 +124,23 @@ export function openDoors(state) {
   return { ok: true };
 }
 
+export function stockedTeaKinds(state) {
+  return unlockedTeas(state).filter(t => state.stock[t.id] >= 2).length;
+}
+export function averagePriceRatio(state) {
+  const items = [...unlockedTeas(state), ...unlockedSnacks(state)];
+  return items.reduce((sum, item) => sum + state.prices[item.id] / item.price, 0) / Math.max(1, items.length);
+}
 function demandMultiplier(state) {
-  const rep = 0.72 + state.reputation / 90;
-  const lantern = state.upgrades.includes('lanterns') && state.minute > 15 * 60 ? 1.14 : 1;
+  const rep = 0.68 + state.reputation / 95;
+  const lantern = state.upgrades.includes('lanterns') && state.minute > 15 * 60 ? 1.22 : 1;
   const difficultyDemand = state.difficulty === 'relaxed' ? 0.92 : state.difficulty === 'hard' ? 1.12 : 1;
-  return clamp(rep * state.weather.demand * lantern * difficultyDemand, 0.55, 1.85);
+  const variety = clamp(0.5 + stockedTeaKinds(state) * 0.08, 0.5, 1.16);
+  const priceDemand = clamp(1.02 - (averagePriceRatio(state) - 1) * 0.9, 0.48, 1.22);
+  const host = 1 + staffCount(state, 'host') * 0.07;
+  const stage = state.upgrades.includes('stage') ? 1.05 : 1;
+  const culturePull = 1 + Math.max(0, state.culture - 45) * 0.0015;
+  return clamp(rep * state.weather.demand * lantern * difficultyDemand * variety * priceDemand * host * culturePull * stage, 0.38, 2.1);
 }
 
 function spawnParty(state) {
@@ -152,7 +168,7 @@ function spawnParty(state) {
     tableId: null,
     teaId: tea.id,
     snackId: snack?.id || null,
-    patience: Math.round(archetype.patience * state.weather.patience + hostBonus + plantsBonus),
+    patience: Math.round(archetype.patience * 0.84 * state.weather.patience + hostBonus + plantsBonus),
     maxPatience: 0,
     satisfaction: 55,
     quality: null,
@@ -203,6 +219,7 @@ export function bestTableFor(state, party) {
 }
 
 export function seatParty(state, partyId, tableId) {
+  if (state.paused) return { ok: false, reason: 'paused' };
   const party = partyById(state, partyId);
   const table = tableById(state, tableId);
   if (!party || party.status !== 'waiting' || !table || table.partyId) return { ok: false, reason: 'unavailable' };
@@ -211,7 +228,7 @@ export function seatParty(state, partyId, tableId) {
   party.status = 'seated';
   party.tableId = table.id;
   party.seatScore = score;
-  party.satisfaction = clamp(48 + (score - 52) * 0.55, 25, 92);
+  party.satisfaction = clamp(42 + (score - 52) * 0.82, 18, 94);
   party.patience = Math.max(party.patience, 34 + staffCount(state, 'server') * 6);
   table.partyId = party.id;
   const arch = ARCHETYPES.find(a => a.id === party.archetype);
@@ -228,6 +245,7 @@ export function brewWindow(state, teaId) {
 
 export function scoreBrew(state, teaId, needle, temp) {
   const tea = teaById(teaId);
+  const brewer = staffCount(state, 'brewer');
   const [lo, hi] = brewWindow(state, teaId);
   const centre = (lo + hi) / 2;
   const half = Math.max(1, (hi - lo) / 2);
@@ -236,12 +254,14 @@ export function scoreBrew(state, teaId, needle, temp) {
     ? 100 - (distance / half) * 18
     : 82 - (distance - half) * 1.65;
   if (temp !== tea.temp) quality -= temp === 'boiling' && tea.temp === 'cool' ? 26 : 15;
-  if (state.upgrades.includes('kettle')) quality += 6;
+  if (state.upgrades.includes('kettle')) quality += 8;
   quality += staffCount(state, 'brewer') * (2 + staffLevel(state, 'brewer'));
+  if (brewer > 0) quality = Math.max(quality, 36 + brewer * 9 + staffLevel(state, 'brewer') * 4);
   return Math.round(clamp(quality, 5, 100));
 }
 
 export function serveParty(state, partyId, needle, temp) {
+  if (state.paused) return { ok: false, reason: 'paused' };
   const party = partyById(state, partyId);
   if (!party || party.status !== 'seated') return { ok: false, reason: 'not-seated' };
   const tea = teaById(party.teaId);
@@ -257,18 +277,25 @@ export function serveParty(state, partyId, needle, temp) {
   state.today.ingredientCost += ingredientCost;
 
   const arch = ARCHETYPES.find(a => a.id === party.archetype);
-  const priceFactor = clamp(1.18 - (state.prices[tea.id] / tea.price - 1) * 0.55, 0.72, 1.22);
+  const teaRatio = state.prices[tea.id] / tea.price;
+  const snackRatio = snack ? state.prices[snack.id] / snack.price : 1;
+  const priceFactor = clamp(1.02 - (teaRatio - 1) * 0.9, 0.42, 1.2);
+  const snackFactor = clamp(1.02 - (snackRatio - 1) * 0.9, 0.45, 1.2);
+  const qualityFactor = 0.7 + quality * 0.003;
+  const budgetMood = -Math.max(0, tea.price - (18 * arch.spend + 8)) * 1.15;
+  const varietyMood = stockedTeaKinds(state) <= 1 ? -20 : stockedTeaKinds(state) === 2 ? -9 : stockedTeaKinds(state) === 3 ? -4 : 0;
+  const priceMood = -Math.max(0, teaRatio - 1.12) * 30 - Math.max(0, snackRatio - 1.12) * 12 + Math.min(4, Math.max(0, 1 - teaRatio) * 10);
   party.quality = quality;
   party.satisfaction = clamp(
-    party.satisfaction * 0.42 + quality * 0.48 + (party.seatScore - 52) * 0.18 - party.waitMinutes * 0.08,
+    party.satisfaction * 0.34 + quality * 0.58 + (party.seatScore - 52) * 0.22 - party.waitMinutes * 0.1 + priceMood + varietyMood + budgetMood,
     5, 100
   );
-  const baseBill = (state.prices[tea.id] * party.size + (party.snackId ? state.prices[party.snackId] * snackQty : 0)) * arch.spend * priceFactor;
-  const serverTip = 1 + staffCount(state, 'server') * 0.035 + staffLevel(state, 'server') * 0.012;
+  const baseBill = (state.prices[tea.id] * party.size * priceFactor + (party.snackId ? state.prices[party.snackId] * snackQty * snackFactor : 0)) * arch.spend * qualityFactor;
+  const serverTip = 1 + staffCount(state, 'server') * 0.06 + staffLevel(state, 'server') * 0.02;
   party.bill = round2(baseBill);
   party.tip = round2(baseBill * clamp((party.satisfaction - 48) / 260, 0, 0.24) * serverTip);
   party.status = 'drinking';
-  party.lingerLeft = Math.round(rand(state, arch.linger[0], arch.linger[1]) * (party.satisfaction > 82 ? 1.14 : party.satisfaction < 45 ? 0.72 : 1));
+  party.lingerLeft = Math.round(rand(state, arch.linger[0], arch.linger[1]) * (party.satisfaction > 82 ? 1.14 : party.satisfaction < 45 ? 0.72 : 1) * (state.upgrades.includes('calligraphy') && (arch.id === 'poets' || arch.id === 'musicians') ? 1.18 : 1));
   party.refillIn = Math.max(12, Math.round(party.lingerLeft * 0.45));
   if (quality >= 92) {
     state.today.perfect += 1;
@@ -296,6 +323,7 @@ function checkAchievements(state) {
 }
 
 export function refillParty(state, partyId) {
+  if (state.paused) return { ok: false, reason: 'paused' };
   const party = partyById(state, partyId);
   if (!party || party.status !== 'drinking' || !party.refillRequested) return { ok: false };
   party.refillRequested = false;
@@ -303,7 +331,7 @@ export function refillParty(state, partyId) {
   party.satisfaction = clamp(party.satisfaction + 7, 0, 100);
   party.tip = round2(party.tip + party.bill * 0.035);
   party.lingerLeft += 12;
-  state.harmony = clamp(state.harmony + 0.18, 0, 100);
+  state.harmony = clamp(state.harmony + 0.03, 0, 100);
   log(state, 'Hot water, before the cup goes cold. Small mercies are remembered.', '茶还没凉，热水就到了。小小体贴，最容易被记住。', 'good');
   return { ok: true };
 }
@@ -312,10 +340,11 @@ function finishParty(state, party, lost = false) {
   const table = party.tableId ? tableById(state, party.tableId) : null;
   if (table) table.partyId = null;
   if (lost) {
+    const wasWaiting = party.status === 'waiting';
     party.status = 'lost';
     state.today.lost += 1;
     state.stats.lost += 1;
-    state.reputation = clamp(state.reputation - (party.status === 'waiting' ? 0.7 : 1.1), 0, 100);
+    state.reputation = clamp(state.reputation - (wasWaiting ? 0.7 : 1.15), 0, 100);
     state.harmony = clamp(state.harmony - 0.35, 0, 100);
     const arch = ARCHETYPES.find(a => a.id === party.archetype);
     log(state, `${arch.name.en} leave without tea. The room notices.`, `${arch.name.zh}没喝上茶就走了，屋里的人都看见了。`, 'bad');
@@ -330,13 +359,13 @@ function finishParty(state, party, lost = false) {
   state.stats.tips = round2(state.stats.tips + party.tip);
   state.today.satisfactionTotal += party.satisfaction;
   state.today.satisfactionCount += 1;
-  const repDelta = (party.satisfaction - 62) / 78;
+  const repDelta = (party.satisfaction - 64) / 95 * (party.satisfaction > 64 ? Math.max(0.12, (100 - state.reputation) / 58) : 1);
   state.reputation = clamp(state.reputation + repDelta, 0, 100);
   if (party.archetype === 'poets' || party.archetype === 'musicians') {
-    state.culture = clamp(state.culture + (party.satisfaction > 72 ? 0.24 : 0.08) * (state.upgrades.includes('calligraphy') ? 1.45 : 1), 0, 100);
+    state.culture = clamp(state.culture + (party.satisfaction > 72 ? 0.11 : 0.035) * (state.upgrades.includes('calligraphy') ? 1.5 : 1) * Math.max(0.15, (100 - state.culture) / 70), 0, 100);
   }
   if (party.archetype === 'elders' || party.archetype === 'workers') {
-    state.harmony = clamp(state.harmony + (party.satisfaction > 68 ? 0.2 : 0.04), 0, 100);
+    state.harmony = clamp(state.harmony + (party.satisfaction > 68 ? 0.09 : 0.02) * Math.max(0.15, (100 - state.harmony) / 60), 0, 100);
   }
 }
 
@@ -348,8 +377,8 @@ export function tick(state, minutes = 1) {
     if (state.minute <= LAST_ARRIVAL && state.minute >= state.nextArrival) {
       const waiting = state.parties.filter(p => p.status === 'waiting').length;
       if (waiting < 8) spawnParty(state);
-      const baseGap = rand(state, 27, 46) / demandMultiplier(state);
-      state.nextArrival = state.minute + Math.max(13, Math.round(baseGap));
+      const baseGap = rand(state, 21, 36) / demandMultiplier(state);
+      state.nextArrival = state.minute + Math.max(9, Math.round(baseGap));
     }
     for (const party of [...state.parties]) {
       if (party.status === 'waiting' || party.status === 'seated') {
@@ -376,6 +405,10 @@ export function tick(state, minutes = 1) {
         }
         if (party.lingerLeft <= 0) finishParty(state, party, false);
       }
+    }
+    if (staffCount(state, 'server') >= 2 && state.minute - (state.lastAutoRefill || 0) >= 18) {
+      const thirsty = state.parties.find(p => p.status === 'drinking' && p.refillRequested && p.refillPatience < 20);
+      if (thirsty) { refillParty(state, thirsty.id); state.lastAutoRefill = state.minute; }
     }
     const active = state.parties.some(p => ['waiting', 'seated', 'drinking'].includes(p.status));
     if (state.minute >= DAY_END || (state.minute > LAST_ARRIVAL && !active)) {
@@ -408,11 +441,12 @@ export function currentEvent(state) {
 }
 
 function applyEffects(state, effects = {}) {
-  const stageBoost = state.upgrades.includes('stage') ? 1.25 : 1;
+  const stageBoost = state.upgrades.includes('stage') ? 1.18 : 1;
+  const scaled = (value, factor = 0.62) => value > 0 ? value * factor * stageBoost : value;
   if (effects.money) state.money = round2(state.money + effects.money);
-  if (effects.reputation) state.reputation = clamp(state.reputation + effects.reputation * stageBoost, 0, 100);
-  if (effects.culture) state.culture = clamp(state.culture + effects.culture * stageBoost, 0, 100);
-  if (effects.harmony) state.harmony = clamp(state.harmony + effects.harmony * stageBoost, 0, 100);
+  if (effects.reputation) state.reputation = clamp(state.reputation + scaled(effects.reputation), 0, 100);
+  if (effects.culture) state.culture = clamp(state.culture + scaled(effects.culture, 0.55), 0, 100);
+  if (effects.harmony) state.harmony = clamp(state.harmony + scaled(effects.harmony, 0.45), 0, 100);
 }
 
 export function chooseEvent(state, choiceIndex) {
@@ -470,11 +504,24 @@ export function settleDay(state) {
   state.today.avgSatisfaction = state.today.satisfactionCount
     ? Math.round(state.today.satisfactionTotal / state.today.satisfactionCount)
     : 0;
-  state.money = round2(state.money + state.today.revenue + state.today.tips - wages - state.today.rent);
+  state.today.cashFlow = round2(state.today.revenue + state.today.tips - wages - state.today.rent);
+  state.money = round2(state.money + state.today.cashFlow);
+  if (staffCount(state, 'host') > 0) state.harmony = clamp(state.harmony + staffCount(state, 'host') * 0.3, 0, 100);
+  for (const key of ['reputation', 'culture', 'harmony']) {
+    if (state[key] > 55) state[key] = clamp(state[key] - (state[key] - 55) * (key === 'harmony' ? 0.038 : 0.02) - 0.25, 0, 100);
+  }
+  const teaStock = TEAS.reduce((sum, tea) => sum + state.stock[tea.id], 0);
+  if (state.money < 250 && teaStock < 12 && !state.flags.loan) {
+    state.flags.loan = true;
+    state.money = round2(state.money + 800);
+    state.reputation = clamp(state.reputation - 8, 0, 100);
+    state.today.eventEffects.push({ id: 'loan', choice: 0, result: { en: 'A neighbour lends ¥800 against the old signboard. The lane hears about it.', zh: '邻居拿旧招牌作保借了 800 元，巷子里都听说了。' } });
+    log(state, 'A neighbour lends ¥800 against the old signboard.', '邻居拿旧招牌作保，借了 800 元。', 'bad');
+  }
   state.today.review = dailyReview(state);
   state.stats.days.push({ day: state.day, ...state.today });
   checkAchievements(state);
-  state.phase = state.day >= 28 ? 'finished' : 'settlement';
+  state.phase = state.day >= 28 || state.money < -500 ? 'finished' : 'settlement';
   if (state.phase === 'finished') state.ending = evaluateEnding(state);
   log(state, `Day ${state.day} settled: net ¥${state.today.net}.`, `第 ${state.day} 天结算：净收益 ¥${state.today.net}。`, state.today.net >= 0 ? 'good' : 'bad');
   return state.today;
@@ -488,6 +535,7 @@ export function nextDay(state) {
 }
 
 export function buyStock(state, itemId, packs = 1) {
+  if (!['setup', 'service', 'settlement'].includes(state.phase)) return { ok: false, reason: 'phase' };
   const item = [...TEAS, ...SNACKS].find(x => x.id === itemId);
   if (!item || state.day < item.unlock) return { ok: false, reason: 'locked' };
   const qty = 12 * packs;
@@ -508,6 +556,7 @@ export function setPrice(state, itemId, delta) {
 }
 
 export function hireStaff(state, staffId) {
+  if (!['setup', 'settlement'].includes(state.phase)) return { ok: false, reason: 'phase' };
   const def = STAFF.find(s => s.id === staffId);
   const current = state.staff[staffId];
   if (!def || !current || current.count >= def.max) return { ok: false, reason: 'max' };
@@ -519,9 +568,10 @@ export function hireStaff(state, staffId) {
 }
 
 export function trainStaff(state, staffId) {
+  if (!['setup', 'settlement'].includes(state.phase)) return { ok: false, reason: 'phase' };
   const current = state.staff[staffId];
   if (!current || current.count < 1 || current.level >= 3) return { ok: false, reason: 'max' };
-  const cost = 520 + current.level * 320;
+  const cost = 360 + current.level * 220;
   if (state.money < cost) return { ok: false, reason: 'money' };
   state.money = round2(state.money - cost);
   current.level += 1;
@@ -529,6 +579,7 @@ export function trainStaff(state, staffId) {
 }
 
 export function buyUpgrade(state, upgradeId) {
+  if (!['setup', 'settlement'].includes(state.phase)) return { ok: false, reason: 'phase' };
   const def = UPGRADES.find(u => u.id === upgradeId);
   if (!def || state.upgrades.includes(upgradeId)) return { ok: false, reason: 'owned' };
   if (state.money < def.cost) return { ok: false, reason: 'money' };
@@ -553,7 +604,7 @@ export function storyProgress(state) {
 
 export function finalScore(state) {
   const story = storyProgress(state).reduce((sum, x) => sum + x.done, 0) / 16 * 100;
-  const moneyScore = clamp((state.money + 500) / 165, 0, 100);
+  const moneyScore = clamp((state.money + 500) / 105, 0, 100);
   return Math.round(
     moneyScore * 0.22 + state.reputation * 0.24 + state.culture * 0.22 + state.harmony * 0.2 + story * 0.12
   );
@@ -563,9 +614,14 @@ export function evaluateEnding(state) {
   const score = finalScore(state);
   let id = 'fragile';
   if (state.money < -250 || state.reputation < 18) id = 'closed';
-  else if (state.culture >= 72 && state.harmony >= 68) id = 'culturalHouse';
-  else if (state.harmony >= 76 && state.reputation >= 62) id = 'livingRoom';
-  else if (state.money >= 9500 && state.reputation >= 55) id = 'prosperous';
+  else {
+    const candidates = [];
+    if (state.culture >= 68 && state.harmony >= 55) candidates.push(['culturalHouse', state.culture + state.harmony * 0.4]);
+    if (state.harmony >= 70 && state.reputation >= 58) candidates.push(['livingRoom', state.harmony + state.reputation * 0.45]);
+    if (state.money >= 6500 && state.reputation >= 50) candidates.push(['prosperous', state.money / 110 + state.reputation * 0.4]);
+    candidates.sort((a, b) => b[1] - a[1]);
+    if (candidates.length) id = candidates[0][0];
+  }
   const ending = ENDINGS.find(e => e.id === id);
   return { ...ending, score };
 }
