@@ -19,26 +19,26 @@
           <p id="game-subtitle">A Chengdu Teahouse · 成都茶馆</p>
         </div>
       </div>
-      <div class="day-clock" aria-live="polite">
+      <div class="day-clock">
         <strong id="day-label">Day 1 / 28</strong>
         <span id="clock-label">09:00</span>
         <span id="weather-label"></span>
       </div>
       <div class="stats" id="stats"></div>
       <nav class="top-actions" aria-label="Game controls">
-        <button id="pause-btn" class="icon-btn" type="button" title="Pause / resume (P)">Ⅱ</button>
-        <button id="speed-btn" class="icon-btn wide" type="button" title="Service speed (F)">1×</button>
-        <button id="sound-btn" class="icon-btn" type="button" title="Sound on/off">♪</button>
-        <button id="lang-btn" class="icon-btn wide" type="button" title="Language (L)">中文</button>
-        <button id="save-btn" class="icon-btn" type="button" title="Save (S)">▣</button>
-        <button id="help-btn" class="icon-btn" type="button" title="Help">?</button>
+        <button id="pause-btn" class="icon-btn" type="button" title="Pause / resume (P)" aria-label="Pause or resume">Ⅱ</button>
+        <button id="speed-btn" class="icon-btn wide" type="button" title="Service speed (F)" aria-label="Service speed">1×</button>
+        <button id="sound-btn" class="icon-btn" type="button" title="Sound on/off" aria-label="Sound on or off">♪</button>
+        <button id="lang-btn" class="icon-btn wide" type="button" title="Language (L)" aria-label="Switch language">中文</button>
+        <button id="save-btn" class="icon-btn" type="button" title="Save (S)" aria-label="Save game">▣</button>
+        <button id="help-btn" class="icon-btn" type="button" title="Help" aria-label="How to play">?</button>
       </nav>
     </header>
 
     <main class="layout">
       <section class="stage-panel" aria-label="Teahouse">
         <div class="canvas-wrap" id="canvas-wrap">
-          <canvas id="scene" width="1000" height="650" aria-label="Animated Chengdu teahouse interior"></canvas>
+          <canvas id="scene" width="1000" height="650" role="img" aria-label="Animated Chengdu teahouse interior. Use the party and table cards beside the scene to play by keyboard."></canvas>
           <div class="phase-banner" id="phase-banner"></div>
           <div class="objective-card" id="objective-card"></div>
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -49,12 +49,12 @@
 
       <aside class="side-panel">
         <div class="tabs" role="tablist" aria-label="Management panels">
-          <button type="button" role="tab" data-tab="service" class="tab active"></button>
-          <button type="button" role="tab" data-tab="manage" class="tab"></button>
-          <button type="button" role="tab" data-tab="stories" class="tab"></button>
-          <button type="button" role="tab" data-tab="journal" class="tab"></button>
+          <button type="button" role="tab" data-tab="service" class="tab active" aria-selected="true"></button>
+          <button type="button" role="tab" data-tab="manage" class="tab" aria-selected="false"></button>
+          <button type="button" role="tab" data-tab="stories" class="tab" aria-selected="false"></button>
+          <button type="button" role="tab" data-tab="journal" class="tab" aria-selected="false"></button>
         </div>
-        <div id="panel-content" class="panel-content"></div>
+        <div id="panel-content" class="panel-content" role="tabpanel"></div>
       </aside>
     </main>
 

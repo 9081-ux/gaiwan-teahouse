@@ -12,6 +12,11 @@ import { TeaAudio } from './audio.js';
 const SAVE_KEY = 'gaiwan-teahouse-save-v1';
 const PREF_KEY = 'gaiwan-teahouse-prefs-v1';
 const params = new URLSearchParams(location.search);
+// Debug entries (?demo / ?bench) run on a throwaway game: they never load,
+// overwrite or autosave the player's real save, and the test hook below is
+// only exposed when a debug parameter is present.
+const debugMode = params.has('demo') || params.has('bench');
+const testHook = debugMode || params.has('fresh') || params.has('seed');
 const audio = new TeaAudio();
 let prefs = { lang: 'en', sound: true, seenHelp: false };
 try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(PREF_KEY) || '{}') }; } catch {}
@@ -22,21 +27,30 @@ let state;
 let hadSave = false;
 try {
   const saved = localStorage.getItem(SAVE_KEY);
-  if (saved && !params.has('fresh')) { state = deserialize(saved); hadSave = true; }
+  if (saved && !params.has('fresh') && !debugMode) { state = deserialize(saved); hadSave = true; }
 } catch { hadSave = false; }
 if (!state) state = createGame(params.has('seed') ? Number(params.get('seed')) : 20261214);
 
 let activeTab = 'service';
+// Player selection and the brew-station target are separate: a pending order
+// must never steal the player's selection while they seat another party.
 let selectedPartyId = null;
 let selectedTableId = null;
+let brewTargetId = null; // party locked in while the needle runs
+let pendingDifficulty = state.difficulty || 'standard';
 let brewTemp = 'warm';
 let needleRunning = false;
 let needleStarted = 0;
+let needlePausedAt = 0;
 let needleValue = 50;
 let modal = null;
+let modalReturnFocus = null;
+let confirmOrigin = null;
 let lastPhase = state.phase;
 let tickCount = 0;
 let toastTimer = null;
+let pointerDownInUI = false;
+let brewSignature = '';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const $ = selector => document.querySelector(selector);
@@ -49,9 +63,11 @@ const els = {
 };
 
 function savePrefs() {
+  if (debugMode) return;
   localStorage.setItem(PREF_KEY, JSON.stringify({ lang, sound: audio.enabled, seenHelp: prefs.seenHelp }));
 }
 function saveGame(manual = false) {
+  if (debugMode) return; // demo/bench must never touch the real save
   try {
     localStorage.setItem(SAVE_KEY, serialize(state));
     els.saveStatus.textContent = `${manual ? t(lang, 'saved') : t(lang, 'autosaved')} · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
@@ -74,12 +90,63 @@ function selectedParty() { return selectedPartyId ? partyById(state, selectedPar
 function seatedParties() { return state.parties.filter(p => p.status === 'seated'); }
 function refillParties() { return state.parties.filter(p => p.status === 'drinking' && p.refillRequested); }
 function waitingParties() { return state.parties.filter(p => p.status === 'waiting'); }
+// One canonical ordering shared by the cards, their numbers and the number
+// keys, so "3" always means the card labelled 3.
+function waitingSorted() { return waitingParties().sort((a, b) => a.patience - b.patience); }
+function ordersSorted() {
+  return [...refillParties(), ...seatedParties()]
+    .sort((a, b) => (a.refillRequested ? a.refillPatience : a.patience) - (b.refillRequested ? b.refillPatience : b.patience));
+}
 function ensureSelection() {
   const party = selectedParty();
   if (party && ['waiting', 'seated', 'drinking'].includes(party.status)) return;
-  const next = seatedParties()[0] || waitingParties()[0] || state.parties.find(p => p.status === 'drinking');
+  const next = waitingSorted()[0] || seatedParties()[0] || refillParties()[0]
+    || state.parties.find(p => p.status === 'drinking');
   selectedPartyId = next?.id || null;
-  selectedTableId = next?.tableId || selectedTableId;
+  if (next?.tableId) selectedTableId = next.tableId;
+}
+// The brew station follows the player's selection when they pick an order,
+// otherwise it queues the most urgent seated order — without moving the
+// player's selection. While the needle runs the target is locked.
+function brewTarget() {
+  if (needleRunning && brewTargetId) {
+    const locked = partyById(state, brewTargetId);
+    if (locked?.status === 'seated') return locked;
+  }
+  const party = selectedParty();
+  if (party?.status === 'seated') return party;
+  return seatedParties().sort((a, b) => a.patience - b.patience)[0] || null;
+}
+function refillTarget() {
+  const party = selectedParty();
+  if (party?.status === 'drinking' && party.refillRequested) return party;
+  if (brewTarget()) return null; // brewing takes the station first
+  return refillParties().sort((a, b) => a.refillPatience - b.refillPatience)[0] || null;
+}
+
+// --- Focus preservation across DOM rebuilds ---------------------------------
+// The service panel and brew station re-render on a timer; without this the
+// focused element is destroyed and keyboard focus falls back to <body>.
+const FOCUS_ATTRS = ['data-party', 'data-table', 'data-temp', 'data-tab', 'data-stock',
+  'data-hire', 'data-train', 'data-upgrade', 'data-choice', 'data-difficulty', 'data-new-difficulty'];
+function focusKey(el) {
+  if (!el || el === document.body) return null;
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  if (el.hasAttribute?.('data-price')) {
+    return `[data-price="${CSS.escape(el.getAttribute('data-price'))}"][data-delta="${CSS.escape(el.getAttribute('data-delta'))}"]`;
+  }
+  for (const attr of FOCUS_ATTRS) {
+    if (el.hasAttribute?.(attr)) return `[${attr}="${CSS.escape(el.getAttribute(attr))}"]`;
+  }
+  return null;
+}
+function withFocusPreserved(render) {
+  const key = focusKey(document.activeElement);
+  render();
+  if (!key) return;
+  if (document.activeElement && document.activeElement !== document.body) return;
+  const el = document.querySelector(key);
+  if (el && !el.disabled) el.focus({ preventScroll: true });
 }
 function phaseText() {
   if (state.phase === 'setup') return [t(lang, 'setupTitle'), t(lang, 'setupBody')];
@@ -117,6 +184,27 @@ function renderHeader() {
   els.footer.textContent = t(lang, 'controls');
 }
 
+function nextStepText() {
+  const party = selectedParty();
+  if (state.phase === 'setup') return t(lang, 'tutorialManage');
+  if (state.phase !== 'service') return t(lang, 'dayGoal');
+  if (party?.status === 'waiting') {
+    const best = bestTableFor(state, party);
+    return best
+      ? `${t(lang, 'tutorialTable')}: ${local(lang, best.name)} (${t(lang, 'seatScore')} ${compatibility(state, party, best)})`
+      : t(lang, 'noFittingTable');
+  }
+  const refill = refillTarget();
+  if (refill) return `${t(lang, 'tutorialRefill')}: ${archetypeName(lang, refill.archetype)}`;
+  const order = brewTarget();
+  if (order) {
+    const tea = teaById(order.teaId);
+    return `${t(lang, 'tutorialBrew')}: ${local(lang, tea.name)} · ${t(lang, 'bestWith')} ${t(lang, tea.temp)}`;
+  }
+  if (waitingParties().length) return t(lang, 'tutorialSeat');
+  return t(lang, 'dayGoal');
+}
+
 function renderBanner() {
   const [title, body] = phaseText();
   els.banner.innerHTML = `<strong>${esc(title)}</strong><span>${esc(body)}</span>`;
@@ -126,17 +214,34 @@ function renderBanner() {
   els.objective.innerHTML = `
     <h3>${esc(t(lang, 'objective'))}</h3>
     <ul>
+      <li class="next-step"><b>${esc(t(lang, 'nextStep'))}</b> ${esc(nextStepText())}</li>
       <li>${esc(goal)}</li>
       <li>${esc(t(lang, 'waiting'))}: <b>${waiting}</b> · ${esc(t(lang, 'orders'))}: <b>${orders}</b></li>
-      <li>${esc(t(lang, 'tutorialSeat'))}</li>
-      <li>${esc(t(lang, 'tutorialBrew'))}</li>
     </ul>`;
 }
 
 function renderBrew() {
   ensureSelection();
-  const party = selectedParty();
-  const order = party?.status === 'seated' ? party : seatedParties()[0];
+  const order = brewTarget();
+  const refill = refillTarget();
+  // Rebuilding this station every tick would destroy keyboard focus and can
+  // eat clicks; only rebuild when what it shows actually changes, and patch
+  // the patience readout in place otherwise.
+  const signature = [state.phase, order?.id, refill?.id, brewTemp, needleRunning,
+    lang, state.paused, seatedParties().length, refillParties().length, selectedPartyId].join('|');
+  if (signature === brewSignature && els.brew.firstElementChild) {
+    const target = refill || order;
+    const readout = els.brew.querySelector('[data-brew-patience]');
+    if (readout && target) {
+      const left = refill ? refill.refillPatience : order.patience;
+      readout.textContent = `${t(lang, 'patience')}: ${Math.max(0, Math.ceil(left))} ${t(lang, 'minutes')}`;
+    }
+    const bar = els.brew.querySelector('[data-refill-bar]');
+    if (bar && refill) bar.style.width = `${Math.max(0, Math.min(100, refill.refillPatience / 28 * 100))}%`;
+    return;
+  }
+  brewSignature = signature;
+
   if (state.phase === 'setup') {
     els.brew.innerHTML = `
       <div class="brew-info"><h2>${esc(t(lang, 'setupTitle'))}</h2><p>${esc(t(lang, 'setupBody'))}</p></div>
@@ -150,13 +255,12 @@ function renderBrew() {
     });
     return;
   }
-  const refill = party?.status === 'drinking' && party.refillRequested ? party : (!order ? refillParties()[0] : null);
   if (refill) {
-    selectedPartyId = refill.id;
+    const pct = Math.max(0, Math.min(100, refill.refillPatience / 28 * 100));
     els.brew.innerHTML = `
       <div class="brew-info"><h2>${esc(t(lang, 'refillWaiting'))}</h2><p>${esc(archetypeName(lang, refill.archetype))} · ${refill.size} ${esc(t(lang, 'guests'))}<br>${lang === 'zh' ? '续水免费，记得添水的人会被记住。' : 'Refills are free. The hand that remembers is remembered.'}</p></div>
-      <div class="needle-wrap"><div class="needle-labels"><span>${esc(t(lang, 'patience'))}</span><span>${Math.max(0, Math.ceil(refill.refillPatience))} ${esc(t(lang, 'minutes'))}</span></div>
-      <div class="needle-track"><div class="needle-zone" style="left:0;width:${Math.max(0, Math.min(100, refill.refillPatience / 28 * 100))}%"></div><div class="needle" style="left:${Math.max(0, Math.min(100, refill.refillPatience / 28 * 100))}%"></div></div></div>
+      <div class="needle-wrap"><div class="needle-labels"><span>${esc(t(lang, 'patience'))}</span><span data-brew-patience>${esc(t(lang, 'patience'))}: ${Math.max(0, Math.ceil(refill.refillPatience))} ${esc(t(lang, 'minutes'))}</span></div>
+      <div class="needle-track"><div class="needle-zone" data-refill-bar style="left:0;width:${pct}%"></div><div class="needle" style="left:${pct}%"></div></div></div>
       <div class="brew-actions"><button class="btn primary" id="refill-btn" type="button">${esc(t(lang, 'refill'))} · ${esc(t(lang, 'spaceHint'))}</button>
       <div class="quality-readout">${esc(t(lang, 'quality'))}: ${refill.quality ?? '—'}</div></div>`;
     $('#refill-btn').addEventListener('click', doRefill);
@@ -170,29 +274,41 @@ function renderBrew() {
       <div class="brew-actions"><button class="btn" disabled>${esc(t(lang, 'startNeedle'))}</button><div class="quality-readout">${esc(t(lang, 'noOrders'))}</div></div>`;
     return;
   }
-  if (selectedPartyId !== order.id) selectedPartyId = order.id;
   const tea = teaById(order.teaId);
   const snack = order.snackId ? snackById(order.snackId) : null;
   const [lo, hi] = brewWindow(state, tea.id);
+  const queue = seatedParties().filter(p => p.id !== order.id)
+    .sort((a, b) => a.patience - b.patience).slice(0, 3);
+  const tempHint = brewTemp === tea.temp
+    ? `<span class="temp-hint ok">✓ ${esc(t(lang, 'rightWater'))}</span>`
+    : `<span class="temp-hint">${esc(t(lang, 'bestWith'))} ${esc(t(lang, tea.temp))} · ${esc(t(lang, 'wrongWater'))}</span>`;
   els.brew.innerHTML = `
     <div class="brew-info">
       <h2>${esc(local(lang, tea.name))}</h2>
       <p>${esc(t(lang, 'brewFor'))} ${esc(archetypeName(lang, order.archetype))} · ${order.size} ${esc(t(lang, 'guests'))}${snack ? ` · ${esc(t(lang, 'withSnack'))} ${esc(local(lang, snack.name))}` : ''}<br>${esc(local(lang, tea.note))}</p>
-      <div class="temp-row" role="group" aria-label="Water temperature">
-        ${['cool', 'warm', 'boiling'].map(temp => `<button type="button" class="chip-btn ${brewTemp === temp ? 'active' : ''}" data-temp="${temp}">${esc(t(lang, temp))}</button>`).join('')}
+      <div class="temp-row" role="group" aria-label="${esc(t(lang, 'waterTemp'))}">
+        ${['cool', 'warm', 'boiling'].map(temp => `<button type="button" class="chip-btn ${brewTemp === temp ? 'active' : ''}" data-temp="${temp}" aria-pressed="${brewTemp === temp}">${temp === tea.temp ? '● ' : ''}${esc(t(lang, temp))}</button>`).join('')}
+        ${tempHint}
       </div>
+      ${queue.length ? `<div class="brew-queue"><span>${esc(t(lang, 'upNext'))}</span>${queue.map(p => `<button type="button" class="chip-btn queue-chip" data-queue-party="${p.id}">${esc(p.icon)} ${esc(local(lang, teaById(p.teaId).name))}</button>`).join('')}</div>` : ''}
     </div>
     <div class="needle-wrap">
       <div class="needle-labels"><span>${esc(t(lang, 'weak'))}</span><span>${esc(t(lang, 'balanced'))}</span><span>${esc(t(lang, 'bitter'))}</span></div>
-      <div class="needle-track"><div class="needle-zone" style="left:${lo}%;width:${hi - lo}%"></div><div class="needle" id="brew-needle" style="left:${needleValue}%"></div></div>
-      <div class="quality-readout" id="brew-readout">${needleRunning ? esc(t(lang, 'balanced')) : esc(t(lang, 'spaceHint'))}</div>
+      <div class="needle-track" role="img" aria-label="${esc(t(lang, 'brewZone'))} ${lo}–${hi}"><div class="needle-zone" style="left:${lo}%;width:${hi - lo}%"></div><div class="needle" id="brew-needle" style="left:${needleValue}%"></div></div>
+      <div class="quality-readout" id="brew-readout">${state.paused ? esc(t(lang, 'pausedLocked')) : needleRunning ? esc(t(lang, 'balanced')) : esc(t(lang, 'spaceHint'))}</div>
     </div>
     <div class="brew-actions">
       <button class="btn primary" id="brew-btn" type="button">${esc(needleRunning ? t(lang, 'stopServe') : t(lang, 'startNeedle'))} · ${esc(t(lang, 'spaceHint'))}</button>
-      <div class="quality-readout">${esc(t(lang, 'patience'))}: ${Math.max(0, Math.ceil(order.patience))} ${esc(t(lang, 'minutes'))}</div>
+      <div class="quality-readout" data-brew-patience>${esc(t(lang, 'patience'))}: ${Math.max(0, Math.ceil(order.patience))} ${esc(t(lang, 'minutes'))}</div>
     </div>`;
   els.brew.querySelectorAll('[data-temp]').forEach(btn => btn.addEventListener('click', () => {
     brewTemp = btn.dataset.temp; audio.click(); renderBrew();
+  }));
+  els.brew.querySelectorAll('[data-queue-party]').forEach(btn => btn.addEventListener('click', () => {
+    if (needleRunning) { toast(t(lang, 'needleLocked')); return; }
+    selectedPartyId = btn.dataset.queueParty;
+    const p = selectedParty(); if (p?.tableId) selectedTableId = p.tableId;
+    audio.click(); renderAll();
   }));
   $('#brew-btn').addEventListener('click', toggleBrew);
 }
@@ -200,10 +316,11 @@ function renderBrew() {
 function toggleBrew() {
   if (state.paused) { toast(t(lang, 'pausedLocked')); return; }
   ensureSelection();
-  const party = selectedParty()?.status === 'seated' ? selectedParty() : seatedParties()[0];
-  if (!party) return;
-  audio.ensure(); audio.startAmbient();
   if (!needleRunning) {
+    const party = brewTarget();
+    if (!party) return;
+    audio.ensure(); audio.startAmbient();
+    brewTargetId = party.id; // lock the target for this pour
     needleRunning = true;
     needleStarted = performance.now() - (needleValue / 100) * 750;
     audio.pour();
@@ -211,6 +328,9 @@ function toggleBrew() {
     return;
   }
   needleRunning = false;
+  const party = partyById(state, brewTargetId) || brewTarget();
+  brewTargetId = null;
+  if (!party) { renderAll(); return; }
   const result = serveParty(state, party.id, needleValue, brewTemp);
   if (!result.ok) {
     audio.bad(); toast(result.reason === 'out-of-tea' ? (lang === 'zh' ? '这种茶没库存了' : 'Out of that tea') : t(lang, 'noOrders'));
@@ -218,7 +338,11 @@ function toggleBrew() {
     audio.clink(result.quality);
     const label = result.quality >= 92 ? t(lang, 'perfect') : result.quality >= 70 ? t(lang, 'goodCup') : t(lang, 'roughCup');
     toast(`${label} · ${t(lang, 'quality')} ${result.quality} · ${money(result.bill + result.tip)}`);
-    selectedPartyId = seatedParties()[0]?.id || waitingParties()[0]?.id || party.id;
+    // Only move the player's selection if they were watching this order;
+    // a waiting party they had selected stays selected for seating.
+    if (selectedPartyId === party.id) {
+      selectedPartyId = waitingSorted()[0]?.id || seatedParties()[0]?.id || party.id;
+    }
   }
   saveGame();
   renderAll();
@@ -226,7 +350,8 @@ function toggleBrew() {
 
 function doRefill() {
   if (state.paused) { toast(t(lang, 'pausedLocked')); return; }
-  const party = selectedParty()?.refillRequested ? selectedParty() : refillParties()[0];
+  const party = refillTarget()
+    || refillParties().sort((a, b) => a.refillPatience - b.refillPatience)[0];
   if (!party) return;
   const result = refillParty(state, party.id);
   if (result.ok) { audio.pour(); toast(t(lang, 'refill')); }
@@ -237,7 +362,7 @@ function partyCard(party, index) {
   const tea = teaById(party.teaId);
   const snack = party.snackId ? snackById(party.snackId) : null;
   const pct = Math.max(0, Math.min(100, party.patience / Math.max(1, party.maxPatience) * 100));
-  return `<button type="button" class="party-card ${selectedPartyId === party.id ? 'selected' : ''}" data-party="${party.id}">
+  return `<button type="button" class="party-card ${selectedPartyId === party.id ? 'selected' : ''}" data-party="${party.id}" aria-pressed="${selectedPartyId === party.id}" aria-label="${index + 1}. ${esc(archetypeName(lang, party.archetype))}, ${party.size} ${esc(t(lang, 'guests'))}, ${esc(t(lang, party.status === 'waiting' ? 'waitingStatus' : party.status))}, ${esc(t(lang, 'patience'))} ${Math.max(0, Math.ceil(party.patience))} ${esc(t(lang, 'minutes'))}">
     <div class="card-top"><span class="card-title">${index + 1}. ${esc(party.icon)} ${esc(archetypeName(lang, party.archetype))}</span>
     <span class="badge ${pct < 28 ? 'bad' : pct < 55 ? 'warn' : ''}">${party.size} ${esc(t(lang, 'guests'))}</span></div>
     <div class="muted small">${esc(t(lang, 'prefers'))} ${esc(t(lang, party.zone))} · ${esc(t(lang, 'orderTea'))} ${esc(local(lang, tea.name))}${snack ? ` + ${esc(local(lang, snack.name))}` : ''}</div>
@@ -248,8 +373,8 @@ function partyCard(party, index) {
 
 function renderService() {
   ensureSelection();
-  const waiting = waitingParties().sort((a, b) => a.patience - b.patience);
-  const orders = [...refillParties(), ...seatedParties()].sort((a, b) => (a.refillRequested ? a.refillPatience : a.patience) - (b.refillRequested ? b.refillPatience : b.patience));
+  const waiting = waitingSorted();
+  const orders = ordersSorted();
   const party = selectedParty();
   const action = state.phase === 'setup'
     ? `<button class="btn primary" id="panel-open" type="button" style="width:100%">${esc(t(lang, 'openDoors'))}</button>`
@@ -262,13 +387,13 @@ function renderService() {
       ${party?.status === 'waiting' ? `<button class="btn gold" id="seat-best" type="button" style="width:100%;margin-top:9px">${esc(t(lang, 'seatBest'))}</button>` : ''}
     </section>
     <section class="panel-section"><h2>${esc(t(lang, 'orders'))}<small>${orders.length}</small></h2>
-      <div class="card-list">${orders.length ? orders.map((p, i) => partyCard(p, i)).join('') : `<div class="empty">${esc(t(lang, 'noOrders'))}</div>`}</div>
+      <div class="card-list">${orders.length ? orders.map((p, i) => partyCard(p, waiting.length + i)).join('') : `<div class="empty">${esc(t(lang, 'noOrders'))}</div>`}</div>
     </section>
     <section class="panel-section"><h2>${esc(t(lang, 'tables'))}<small>${esc(t(lang, 'selectParty'))}</small></h2>
       <div class="table-grid">${state.tables.map((table, i) => {
         const occupant = table.partyId ? partyById(state, table.partyId) : null;
         const fit = party?.status === 'waiting' ? compatibility(state, party, table) : null;
-        return `<button type="button" class="table-card ${selectedTableId === table.id ? 'selected' : ''}" data-table="${table.id}">
+        return `<button type="button" class="table-card ${selectedTableId === table.id ? 'selected' : ''}" data-table="${table.id}" aria-pressed="${selectedTableId === table.id}" aria-label="${esc(local(lang, table.name))}, ${esc(t(lang, table.zone))}, ${table.capacity} ${esc(t(lang, 'guests'))}, ${occupant ? esc(archetypeName(lang, occupant.archetype)) : esc(t(lang, 'free'))}${Number.isFinite(fit) ? `, ${esc(t(lang, 'seatScore'))} ${fit}` : ''}, Shift+${i + 1}">
           <div class="card-top"><span class="card-title">${esc(local(lang, table.name))}</span><span class="badge">${table.capacity}</span></div>
           <div class="muted small">${esc(t(lang, table.zone))} · ${occupant ? `${esc(occupant.icon)} ${esc(archetypeName(lang, occupant.archetype))}` : esc(t(lang, 'free'))}</div>
           ${Number.isFinite(fit) ? `<div class="stock-line"><span>${esc(t(lang, 'seatScore'))}</span><b>${fit}</b></div>` : ''}
@@ -284,7 +409,7 @@ function renderService() {
   els.panel.querySelectorAll('[data-table]').forEach(card => card.addEventListener('click', () => chooseTable(card.dataset.table)));
   $('#seat-best')?.addEventListener('click', () => {
     const p = selectedParty(); const table = p && bestTableFor(state, p);
-    if (table) chooseTable(table.id); else { audio.bad(); toast(lang === 'zh' ? '没有合适的空桌' : 'No fitting free table'); }
+    if (table) chooseTable(table.id); else { audio.bad(); toast(t(lang, 'noFittingTable')); }
   });
   $('#panel-open')?.addEventListener('click', () => { audio.ensure(); audio.startAmbient(); openDoors(state); saveGame(); renderAll(); });
   $('#panel-close')?.addEventListener('click', () => { closeService(state); afterPhaseChange(); saveGame(); renderAll(); });
@@ -301,7 +426,9 @@ function chooseTable(tableId) {
       toast(`${local(lang, table.name)} · ${t(lang, 'seatScore')} ${result.score}`);
       selectedPartyId = party.id;
     } else {
-      audio.bad(); toast(lang === 'zh' ? '这桌坐不下' : 'That table is too small');
+      audio.bad();
+      toast(result.reason === 'paused' ? t(lang, 'pausedLocked')
+        : lang === 'zh' ? '这桌坐不下' : 'That table is too small');
     }
   } else if (table?.partyId) {
     selectedPartyId = table.partyId;
@@ -418,11 +545,52 @@ function renderPanel() {
   els.panel.scrollTop = scroll;
 }
 
-function showModal(html, type) {
-  modal = type;
-  els.modal.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true">${html}</section></div>`;
+const DISMISSIBLE_MODALS = new Set(['help', 'confirm']);
+function modalFocusables() {
+  return [...els.modal.querySelectorAll('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter(el => el.offsetParent !== null || el === document.activeElement);
 }
-function closeModal() { modal = null; els.modal.innerHTML = ''; }
+function showModal(html, type) {
+  if (!modal) modalReturnFocus = document.activeElement;
+  modal = type;
+  els.modal.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${html}</section></div>`;
+  const heading = els.modal.querySelector('h2');
+  if (heading) heading.id = 'modal-title';
+  const first = els.modal.querySelector('.modal-actions .btn.primary, .choice-btn, button:not([disabled])');
+  (first || els.modal.querySelector('.modal'))?.focus?.({ preventScroll: true });
+}
+function closeModal() {
+  modal = null;
+  els.modal.innerHTML = '';
+  if (modalReturnFocus && document.contains(modalReturnFocus)) {
+    modalReturnFocus.focus({ preventScroll: true });
+  }
+  modalReturnFocus = null;
+}
+function handleModalKeydown(event) {
+  if (!modal) return false;
+  if (event.key === 'Escape') {
+    if (DISMISSIBLE_MODALS.has(modal)) {
+      event.preventDefault();
+      if (modal === 'confirm' && confirmOrigin === 'help') { confirmOrigin = null; showHelp(); }
+      else closeModal();
+    }
+    return true; // game-flow modals (welcome/event/settlement/ending) need a choice
+  }
+  if (event.key === 'Tab') {
+    const items = modalFocusables();
+    if (!items.length) { event.preventDefault(); return true; }
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !els.modal.contains(document.activeElement))) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !els.modal.contains(document.activeElement))) {
+      event.preventDefault(); first.focus();
+    }
+    return true;
+  }
+  return false;
+}
 
 function showWelcome() {
   showModal(`
@@ -435,22 +603,31 @@ function showWelcome() {
       <article class="how-card"><b>${esc(t(lang, 'howManage'))}</b><span>${esc(t(lang, 'howManageBody'))}</span></article>
     </div>
     <p class="muted">${esc(t(lang, 'controls'))}</p>
-    ${!hadSave ? `<div class="temp-row" role="group" aria-label="${esc(t(lang, 'difficulty'))}"><span class="muted" style="align-self:center">${esc(t(lang, 'difficulty'))}</span>${['relaxed','standard','hard'].map(d => `<button type="button" class="chip-btn ${state.difficulty === d ? 'active' : ''}" data-difficulty="${d}">${esc(t(lang, d))}</button>`).join('')}</div>` : ''}
+    ${!hadSave ? `<div class="temp-row" role="group" aria-label="${esc(t(lang, 'difficulty'))}"><span class="muted" style="align-self:center">${esc(t(lang, 'difficulty'))}</span>${['relaxed','standard','hard'].map(d => `<button type="button" class="chip-btn ${pendingDifficulty === d ? 'active' : ''}" data-difficulty="${d}" aria-pressed="${pendingDifficulty === d}">${esc(t(lang, d))}</button>`).join('')}</div>` : ''}
     <div class="modal-actions">
       <button class="btn primary" id="welcome-start" type="button">${esc(hadSave ? t(lang, 'continueGame') : t(lang, 'startNew'))}</button>
       ${hadSave ? `<button class="btn" id="welcome-new" type="button">${esc(t(lang, 'newGame'))}</button>` : ''}
       <button class="btn" id="welcome-lang" type="button">${lang === 'en' ? '中文' : 'English'}</button>
     </div>`, 'welcome');
   $('#welcome-start').addEventListener('click', () => {
+    // Difficulty is only applied when the game actually starts; browsing the
+    // chips (or leaving) never rewrites the current game or its save.
+    if (!hadSave && pendingDifficulty !== state.difficulty) {
+      state = createGame(state.seed, pendingDifficulty);
+      selectedPartyId = null; selectedTableId = null; brewTargetId = null; brewSignature = '';
+    }
     audio.ensure(); audio.startAmbient(); prefs.seenHelp = true; savePrefs(); closeModal(); renderAll();
     if (state.phase === 'event') showEvent();
     if (state.phase === 'settlement') showSettlement();
     if (state.phase === 'finished') showEnding();
   });
-  $('#welcome-new')?.addEventListener('click', showConfirmNew);
+  $('#welcome-new')?.addEventListener('click', () => { confirmOrigin = 'welcome'; showConfirmNew(); });
   els.modal.querySelectorAll('[data-difficulty]').forEach(btn => btn.addEventListener('click', () => {
-    state = createGame(state.seed, btn.dataset.difficulty);
-    selectedPartyId = null; selectedTableId = null; saveGame(); renderAll(); showWelcome();
+    pendingDifficulty = btn.dataset.difficulty;
+    els.modal.querySelectorAll('[data-difficulty]').forEach(chip => {
+      chip.classList.toggle('active', chip.dataset.difficulty === pendingDifficulty);
+      chip.setAttribute('aria-pressed', String(chip.dataset.difficulty === pendingDifficulty));
+    });
   }));
   $('#welcome-lang').addEventListener('click', () => { toggleLang(); showWelcome(); });
 }
@@ -469,28 +646,39 @@ function showHelp() {
     <div class="modal-actions"><button class="btn primary" id="help-close" type="button">${esc(t(lang, 'close'))}</button>
     <button class="btn danger" id="help-new" type="button">${esc(t(lang, 'newGame'))}</button></div>`, 'help');
   $('#help-close').addEventListener('click', closeModal);
-  $('#help-new').addEventListener('click', showConfirmNew);
+  $('#help-new').addEventListener('click', () => { confirmOrigin = 'help'; showConfirmNew(); });
 }
 
 function showConfirmNew() {
+  // Difficulty chips only set a pending choice; cancelling (button or Esc)
+  // leaves the current game and its difficulty untouched.
+  pendingDifficulty = state.difficulty || 'standard';
   showModal(`
     <div class="eyebrow">${esc(t(lang, 'newGame'))}</div>
     <h2>${esc(t(lang, 'confirm'))}</h2>
     <p class="lede">${esc(t(lang, 'confirmNew'))}</p>
-    <div class="temp-row" role="group" aria-label="${esc(t(lang, 'difficulty'))}"><span class="muted" style="align-self:center">${esc(t(lang, 'difficulty'))}</span>${['relaxed','standard','hard'].map(d => `<button type="button" class="chip-btn ${state.difficulty === d ? 'active' : ''}" data-new-difficulty="${d}">${esc(t(lang, d))}</button>`).join('')}</div>
+    <div class="temp-row" role="group" aria-label="${esc(t(lang, 'difficulty'))}"><span class="muted" style="align-self:center">${esc(t(lang, 'difficulty'))}</span>${['relaxed','standard','hard'].map(d => `<button type="button" class="chip-btn ${pendingDifficulty === d ? 'active' : ''}" data-new-difficulty="${d}" aria-pressed="${pendingDifficulty === d}">${esc(t(lang, d))}</button>`).join('')}</div>
     <div class="modal-actions"><button class="btn danger" id="confirm-new" type="button">${esc(t(lang, 'confirm'))}</button>
     <button class="btn" id="cancel-new" type="button">${esc(t(lang, 'cancel'))}</button></div>`, 'confirm');
   $('#confirm-new').addEventListener('click', () => {
-    state = createGame(Date.now() % 2147483647, state.difficulty || 'standard');
-    selectedPartyId = null; selectedTableId = null; needleRunning = false; hadSave = false;
+    state = createGame(Date.now() % 2147483647, pendingDifficulty);
+    selectedPartyId = null; selectedTableId = null; brewTargetId = null;
+    needleRunning = false; hadSave = false; brewSignature = ''; confirmOrigin = null;
     saveGame(); closeModal(); renderAll(); toast(t(lang, 'startNew'));
   });
-  $('#cancel-new').addEventListener('click', closeModal);
+  $('#cancel-new').addEventListener('click', () => {
+    if (confirmOrigin === 'help') { confirmOrigin = null; showHelp(); }
+    else if (confirmOrigin === 'welcome') { confirmOrigin = null; showWelcome(); }
+    else closeModal();
+  });
   els.modal.querySelectorAll('[data-new-difficulty]').forEach(btn => btn.addEventListener('click', () => {
-    state.difficulty = btn.dataset.newDifficulty; showConfirmNew();
+    pendingDifficulty = btn.dataset.newDifficulty;
+    els.modal.querySelectorAll('[data-new-difficulty]').forEach(chip => {
+      chip.classList.toggle('active', chip.dataset.newDifficulty === pendingDifficulty);
+      chip.setAttribute('aria-pressed', String(chip.dataset.newDifficulty === pendingDifficulty));
+    });
   }));
 }
-
 function showEvent() {
   const event = currentEvent(state);
   if (!event) return;
@@ -572,7 +760,7 @@ function showEnding() {
     </div>
     <div class="modal-actions"><button class="btn primary" id="ending-again" type="button">${esc(t(lang, 'playAgain'))}</button>
     <button class="btn" id="ending-look" type="button">${esc(t(lang, 'keepLooking'))}</button></div>`, 'ending');
-  $('#ending-again').addEventListener('click', showConfirmNew);
+  $('#ending-again').addEventListener('click', () => { confirmOrigin = null; showConfirmNew(); });
   $('#ending-look').addEventListener('click', closeModal);
 }
 
@@ -586,10 +774,12 @@ function afterPhaseChange() {
 
 function renderAll() {
   ensureSelection();
-  renderHeader();
-  renderBanner();
-  renderBrew();
-  renderPanel();
+  withFocusPreserved(() => {
+    renderHeader();
+    renderBanner();
+    renderBrew();
+    renderPanel();
+  });
 }
 
 function toggleLang() {
@@ -598,16 +788,24 @@ function toggleLang() {
   renderAll();
   if (modal === 'welcome') showWelcome();
   else if (modal === 'help') showHelp();
+  else if (modal === 'confirm') showConfirmNew();
   else if (modal === 'event') showEvent();
   else if (modal === 'settlement') showSettlement();
-  else if (modal === 'finished') showEnding();
+  else if (modal === 'ending') showEnding();
 }
 
 document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
   activeTab = tab.dataset.tab; audio.click(); renderHeader(); renderPanel();
 }));
 els.pause.addEventListener('click', () => {
-  state.paused = !state.paused; toast(state.paused ? t(lang, 'paused') : t(lang, 'resumed')); renderHeader();
+  state.paused = !state.paused;
+  // Freeze the brew needle while paused; resume from the same position.
+  if (needleRunning) {
+    if (state.paused) needlePausedAt = performance.now();
+    else if (needlePausedAt) { needleStarted += performance.now() - needlePausedAt; needlePausedAt = 0; }
+  }
+  toast(state.paused ? t(lang, 'paused') : t(lang, 'resumed'));
+  renderHeader(); renderBrew();
 });
 els.speed.addEventListener('click', () => {
   state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 4 : 1;
@@ -626,34 +824,69 @@ els.canvas.addEventListener('click', event => {
   if (tableId) chooseTable(tableId);
 });
 
+function brewAction() {
+  if (modal || state.phase !== 'service') return;
+  const party = selectedParty();
+  if (party?.status === 'drinking' && party.refillRequested) doRefill();
+  else if (brewTarget() || needleRunning) toggleBrew();
+  else if (refillParties().length) doRefill();
+}
+
 window.addEventListener('keydown', event => {
+  if (handleModalKeydown(event)) return;
+  if (modal) return; // no background shortcuts behind a dialog
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const target = event.target;
+  if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
   if (event.repeat && event.code !== 'Space') return;
+
   if (event.code === 'Space') {
+    // Space activates a focused button natively; only use it as the brew
+    // shortcut when focus is not on a control.
+    if (document.activeElement?.closest?.('button')) return;
     event.preventDefault();
-    if (!modal && state.phase === 'service') { if (selectedParty()?.refillRequested || (!seatedParties().length && refillParties().length)) doRefill(); else toggleBrew(); }
+    brewAction();
     return;
   }
-  const key = event.key.toLowerCase();
-  if (key === 'p') els.pause.click();
-  else if (key === 'f') els.speed.click();
-  else if (key === 's') saveGame(true);
-  else if (key === 'l') toggleLang();
-  else if (/^[1-8]$/.test(key)) {
-    const index = Number(key) - 1;
+  // Digit shortcuts use event.code: with Shift held, event.key is '!' etc.,
+  // which previously broke Shift+1–8 table selection entirely.
+  const digit = /^(?:Digit|Numpad)([1-8])$/.exec(event.code);
+  if (digit) {
+    const index = Number(digit[1]) - 1;
     if (event.shiftKey) {
       const table = state.tables[index];
       if (table) chooseTable(table.id);
     } else {
-      const party = [...waitingParties(), ...seatedParties()][index];
-      if (party) { selectedPartyId = party.id; selectedTableId = party.tableId; renderAll(); }
+      const party = [...waitingSorted(), ...ordersSorted()][index];
+      if (party) {
+        selectedPartyId = party.id;
+        if (party.tableId) selectedTableId = party.tableId;
+        audio.click(); renderAll();
+      }
     }
+    return;
+  }
+  switch (event.code) {
+    case 'KeyB': brewAction(); break;
+    case 'KeyP': els.pause.click(); break;
+    case 'KeyF': els.speed.click(); break;
+    case 'KeyS': saveGame(true); break;
+    case 'KeyL': toggleLang(); break;
+    default: break;
   }
 });
+
+// While the pointer is down inside the UI, defer panel/brew rebuilds so a
+// timed re-render cannot replace the element between mousedown and mouseup
+// and swallow the click.
+document.addEventListener('pointerdown', () => { pointerDownInUI = true; }, true);
+document.addEventListener('pointerup', () => { pointerDownInUI = false; }, true);
+document.addEventListener('pointercancel', () => { pointerDownInUI = false; }, true);
 
 function animationLoop(now) {
   const time = reducedMotion ? 0 : now;
   drawScene(els.canvas, state, time, selectedPartyId, selectedTableId);
-  if (needleRunning) {
+  if (needleRunning && !state.paused) {
     const elapsed = (now - needleStarted) / 1500;
     const cycle = elapsed % 2;
     needleValue = cycle <= 1 ? cycle * 100 : (2 - cycle) * 100;
@@ -668,10 +901,19 @@ setInterval(() => {
     tick(state, state.speed);
     tickCount++;
     ensureSelection();
+    // If the locked brew target walked out mid-pour, cancel the needle.
+    if (needleRunning && partyById(state, brewTargetId)?.status !== 'seated') {
+      needleRunning = false; brewTargetId = null; brewSignature = '';
+      toast(t(lang, 'noOrders'));
+    }
     renderHeader();
     renderBanner();
-    if (tickCount % 2 === 0) renderPanel();
-    if (!needleRunning) renderBrew();
+    if (!pointerDownInUI) {
+      withFocusPreserved(() => {
+        if (tickCount % 2 === 0) renderPanel();
+        if (!needleRunning) renderBrew();
+      });
+    }
     if (tickCount % 20 === 0) saveGame();
     if (state.newAchievements.length) {
       const id = state.newAchievements.shift();
@@ -710,17 +952,24 @@ if (params.has('bench')) {
   showWelcome();
 }
 
-window.__gaiwan = {
-  get state() { return state; },
-  openDoors: () => { openDoors(state); renderAll(); },
-  tick: minutes => { tick(state, minutes); renderAll(); },
-  seatBest: () => {
-    waitingParties().forEach(p => { const table = bestTableFor(state, p); if (table) seatParty(state, p.id, table.id); });
-    renderAll();
-  },
-  serveAll: () => {
-    seatedParties().forEach(p => { const tea = teaById(p.teaId); serveParty(state, p.id, (tea.ideal[0] + tea.ideal[1]) / 2, tea.temp); });
-    renderAll();
-  },
-  score: () => finalScore(state)
-};
+// Test/debug hook: only present when a debug parameter is in the URL, so the
+// published game exposes no cheat surface.
+if (testHook) {
+  window.__gaiwan = {
+    get state() { return state; },
+    get selectedPartyId() { return selectedPartyId; },
+    get selectedTableId() { return selectedTableId; },
+    get brewPartyId() { return brewTarget()?.id || null; },
+    openDoors: () => { openDoors(state); renderAll(); },
+    tick: minutes => { tick(state, minutes); ensureSelection(); renderAll(); afterPhaseChange(); },
+    seatBest: () => {
+      waitingParties().forEach(p => { const table = bestTableFor(state, p); if (table) seatParty(state, p.id, table.id); });
+      renderAll();
+    },
+    serveAll: () => {
+      seatedParties().forEach(p => { const tea = teaById(p.teaId); serveParty(state, p.id, (tea.ideal[0] + tea.ideal[1]) / 2, tea.temp); });
+      renderAll();
+    },
+    score: () => finalScore(state)
+  };
+}
