@@ -1,0 +1,524 @@
+import { TEAS, SNACKS, TABLE_LAYOUT, ARCHETYPES, STAFF, UPGRADES, WEATHERS, EVENTS, STORIES, STORY_DAYS, ENDINGS } from './data.js';
+
+export const SAVE_VERSION = 1;
+export const DAY_START = 9 * 60;
+export const LAST_ARRIVAL = 16 * 60 + 30;
+export const DAY_END = 18 * 60;
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const round2 = v => Math.round(v * 100) / 100;
+
+function nextRandom(state) {
+  state.rng = (state.rng + 0x6D2B79F5) >>> 0;
+  let t = state.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const rand = (state, min, max) => min + nextRandom(state) * (max - min);
+const randInt = (state, min, max) => Math.floor(rand(state, min, max + 1));
+const pick = (state, arr) => arr[Math.floor(nextRandom(state) * arr.length) % arr.length];
+
+export function teaById(id) { return TEAS.find(t => t.id === id); }
+export function snackById(id) { return SNACKS.find(s => s.id === id); }
+export function tableById(state, id) { return state.tables.find(t => t.id === id); }
+export function partyById(state, id) { return state.parties.find(p => p.id === id); }
+export function unlockedTeas(state) { return TEAS.filter(t => state.day >= t.unlock); }
+export function unlockedSnacks(state) { return SNACKS.filter(s => state.day >= s.unlock); }
+export function staffCount(state, id) { return state.staff[id]?.count || 0; }
+export function staffLevel(state, id) { return state.staff[id]?.level || 0; }
+
+function log(state, en, zh, kind = 'info') {
+  state.journal.unshift({ day: state.day, minute: state.minute, kind, text: { en, zh } });
+  state.journal = state.journal.slice(0, 80);
+}
+
+function dailyWeather(state) {
+  if ([7, 14, 21, 28].includes(state.day)) return WEATHERS.find(w => w.id === 'festival');
+  return pick(state, WEATHERS.slice(0, 4));
+}
+
+export function createGame(seed = 20261214) {
+  const state = {
+    version: SAVE_VERSION,
+    seed,
+    rng: seed >>> 0,
+    day: 1,
+    phase: 'setup', // setup | service | event | settlement | finished
+    minute: DAY_START,
+    speed: 1,
+    paused: false,
+    money: 2600,
+    reputation: 42,
+    culture: 18,
+    harmony: 55,
+    prices: Object.fromEntries([...TEAS, ...SNACKS].map(x => [x.id, x.price])),
+    stock: {
+      jasmine: 42, maofeng: 30, biluochun: 22, puer: 26, oolong: 0, white: 0, red: 0, reserve: 0,
+      seeds: 36, peanuts: 28, cake: 0, dumpling: 0
+    },
+    staff: {
+      server: { count: 1, level: 1 },
+      brewer: { count: 0, level: 0 },
+      host: { count: 0, level: 0 }
+    },
+    upgrades: [],
+    tables: TABLE_LAYOUT.filter(t => !t.upgrade).map(t => ({ ...t, partyId: null })),
+    parties: [],
+    nextPartyId: 1,
+    nextArrival: DAY_START + 4,
+    weather: null,
+    pendingEvent: null,
+    eventQueue: [],
+    flags: {},
+    storyDone: [],
+    stats: { served: 0, lost: 0, perfect: 0, revenue: 0, tips: 0, days: [] },
+    today: null,
+    journal: [],
+    ending: null,
+    tutorialStep: 0
+  };
+  beginDay(state, true);
+  log(state, 'You unlock the old teahouse. Dust, bamboo, and somebody’s forgotten chess piece.', '你打开旧茶馆的门。灰尘、竹椅，还有一枚被人遗忘的棋子。', 'story');
+  return state;
+}
+
+function freshToday(state) {
+  return {
+    revenue: 0, tips: 0, ingredientCost: 0, served: 0, lost: 0, perfect: 0,
+    satisfactionTotal: 0, satisfactionCount: 0, wages: 0, rent: 460, spoilage: 0,
+    eventEffects: []
+  };
+}
+
+export function beginDay(state, first = false) {
+  state.phase = 'setup';
+  state.minute = DAY_START;
+  state.parties = [];
+  state.tables.forEach(t => { t.partyId = null; });
+  state.weather = dailyWeather(state);
+  state.today = freshToday(state);
+  state.nextArrival = DAY_START + 3;
+  state.pendingEvent = null;
+  state.eventQueue = [];
+  const storyId = STORY_DAYS[state.day];
+  if (storyId && !state.storyDone.includes(storyId)) state.eventQueue.push({ kind: 'story', id: storyId });
+  if (!first && state.day > 1 && nextRandom(state) < 0.72) {
+    const event = pick(state, EVENTS);
+    state.eventQueue.push({ kind: 'event', id: event.id });
+  }
+  return state;
+}
+
+export function openDoors(state) {
+  if (state.phase !== 'setup') return { ok: false, reason: 'not-setup' };
+  state.phase = 'service';
+  state.paused = false;
+  log(state, `Day ${state.day}: the kettle is on. ${state.weather.name.en}.`, `第 ${state.day} 天：水烧上了。${state.weather.name.zh}。`);
+  return { ok: true };
+}
+
+function demandMultiplier(state) {
+  const rep = 0.72 + state.reputation / 90;
+  const lantern = state.upgrades.includes('lanterns') && state.minute > 15 * 60 ? 1.14 : 1;
+  return clamp(rep * state.weather.demand * lantern, 0.55, 1.75);
+}
+
+function spawnParty(state) {
+  const archetype = pick(state, ARCHETYPES);
+  const size = randInt(state, archetype.size[0], archetype.size[1]);
+  const teas = unlockedTeas(state).filter(t => state.stock[t.id] >= size);
+  if (!teas.length) return null;
+  // Premium teas are chosen less often unless reputation is high.
+  const weighted = [];
+  teas.forEach(t => {
+    const w = Math.max(1, Math.round(10 - t.cost * 0.32 + state.reputation / 18));
+    for (let i = 0; i < w; i++) weighted.push(t);
+  });
+  const tea = pick(state, weighted);
+  const snacks = unlockedSnacks(state).filter(s => state.stock[s.id] >= Math.ceil(size / 2));
+  const snack = snacks.length && nextRandom(state) < 0.58 ? pick(state, snacks) : null;
+  const hostBonus = staffCount(state, 'host') * (7 + staffLevel(state, 'host') * 2);
+  const plantsBonus = state.upgrades.includes('plants') ? 6 : 0;
+  const party = {
+    id: `p${state.nextPartyId++}`,
+    archetype: archetype.id,
+    size,
+    zone: archetype.zone,
+    status: 'waiting', // waiting | seated | drinking | done | lost
+    tableId: null,
+    teaId: tea.id,
+    snackId: snack?.id || null,
+    patience: Math.round(archetype.patience * state.weather.patience + hostBonus + plantsBonus),
+    maxPatience: 0,
+    satisfaction: 55,
+    quality: null,
+    bill: 0,
+    tip: 0,
+    lingerLeft: 0,
+    waitMinutes: 0,
+    arrivedAt: state.minute,
+    color: archetype.color,
+    icon: archetype.icon
+  };
+  party.maxPatience = party.patience;
+  state.parties.push(party);
+  return party;
+}
+
+export function compatibility(state, party, table) {
+  if (!party || !table || table.partyId || party.size > table.capacity) return -Infinity;
+  let score = 52;
+  if (party.zone === table.zone) score += 24;
+  if (table.capacity === party.size) score += 10;
+  else if (table.capacity - party.size === 1) score += 6;
+  else if (table.capacity - party.size >= 3) score -= 8;
+  const arch = ARCHETYPES.find(a => a.id === party.archetype);
+  const neighbours = state.tables.filter(t => t.id !== table.id && t.partyId && Math.hypot(t.x - table.x, t.y - table.y) < 34);
+  const noise = neighbours.reduce((sum, t) => {
+    const p = partyById(state, t.partyId);
+    const a = ARCHETYPES.find(x => x.id === p?.archetype);
+    return sum + (a?.noise || 0);
+  }, 0);
+  if (arch.noise <= 1) score -= noise * 3;
+  if (arch.id === 'musicians' && neighbours.some(t => partyById(state, t.partyId)?.archetype === 'elders')) score += 10;
+  if (arch.id === 'poets' && state.upgrades.includes('calligraphy')) score += 8;
+  if (arch.id === 'elders' && state.upgrades.includes('plants')) score += 5;
+  return Math.round(score);
+}
+
+export function bestTableFor(state, party) {
+  return state.tables
+    .filter(t => !t.partyId)
+    .map(t => ({ table: t, score: compatibility(state, party, t) }))
+    .filter(x => Number.isFinite(x.score))
+    .sort((a, b) => b.score - a.score)[0]?.table || null;
+}
+
+export function seatParty(state, partyId, tableId) {
+  const party = partyById(state, partyId);
+  const table = tableById(state, tableId);
+  if (!party || party.status !== 'waiting' || !table || table.partyId) return { ok: false, reason: 'unavailable' };
+  const score = compatibility(state, party, table);
+  if (!Number.isFinite(score)) return { ok: false, reason: 'too-small' };
+  party.status = 'seated';
+  party.tableId = table.id;
+  party.seatScore = score;
+  party.satisfaction = clamp(48 + (score - 52) * 0.55, 25, 92);
+  party.patience = Math.max(party.patience, 34 + staffCount(state, 'server') * 6);
+  table.partyId = party.id;
+  const arch = ARCHETYPES.find(a => a.id === party.archetype);
+  log(state, `${arch.name.en} settle at ${table.name.en}.`, `${arch.name.zh}在${table.name.zh}坐下了。`);
+  return { ok: true, score };
+}
+
+export function brewWindow(state, teaId) {
+  const tea = teaById(teaId);
+  const brewer = staffCount(state, 'brewer');
+  const widen = brewer * (3 + staffLevel(state, 'brewer'));
+  return [Math.max(0, tea.ideal[0] - widen), Math.min(100, tea.ideal[1] + widen)];
+}
+
+export function scoreBrew(state, teaId, needle, temp) {
+  const tea = teaById(teaId);
+  const [lo, hi] = brewWindow(state, teaId);
+  const centre = (lo + hi) / 2;
+  const half = Math.max(1, (hi - lo) / 2);
+  const distance = Math.abs(clamp(needle, 0, 100) - centre);
+  let quality = distance <= half
+    ? 100 - (distance / half) * 18
+    : 82 - (distance - half) * 1.65;
+  if (temp !== tea.temp) quality -= temp === 'boiling' && tea.temp === 'cool' ? 26 : 15;
+  if (state.upgrades.includes('kettle')) quality += 6;
+  quality += staffCount(state, 'brewer') * (2 + staffLevel(state, 'brewer'));
+  return Math.round(clamp(quality, 5, 100));
+}
+
+export function serveParty(state, partyId, needle, temp) {
+  const party = partyById(state, partyId);
+  if (!party || party.status !== 'seated') return { ok: false, reason: 'not-seated' };
+  const tea = teaById(party.teaId);
+  const snack = party.snackId ? snackById(party.snackId) : null;
+  if (state.stock[tea.id] < party.size) return { ok: false, reason: 'out-of-tea' };
+  const snackQty = snack ? Math.ceil(party.size / 2) : 0;
+  if (snack && state.stock[snack.id] < snackQty) party.snackId = null;
+
+  const quality = scoreBrew(state, tea.id, needle, temp);
+  state.stock[tea.id] -= party.size;
+  if (party.snackId) state.stock[party.snackId] -= snackQty;
+  const ingredientCost = tea.cost * party.size + (party.snackId ? snack.cost * snackQty : 0);
+  state.today.ingredientCost += ingredientCost;
+
+  const arch = ARCHETYPES.find(a => a.id === party.archetype);
+  const priceFactor = clamp(1.18 - (state.prices[tea.id] / tea.price - 1) * 0.55, 0.72, 1.22);
+  party.quality = quality;
+  party.satisfaction = clamp(
+    party.satisfaction * 0.42 + quality * 0.48 + (party.seatScore - 52) * 0.18 - party.waitMinutes * 0.08,
+    5, 100
+  );
+  const baseBill = (state.prices[tea.id] * party.size + (party.snackId ? state.prices[party.snackId] * snackQty : 0)) * arch.spend * priceFactor;
+  const serverTip = 1 + staffCount(state, 'server') * 0.035 + staffLevel(state, 'server') * 0.012;
+  party.bill = round2(baseBill);
+  party.tip = round2(baseBill * clamp((party.satisfaction - 48) / 260, 0, 0.24) * serverTip);
+  party.status = 'drinking';
+  party.lingerLeft = Math.round(rand(state, arch.linger[0], arch.linger[1]) * (party.satisfaction > 82 ? 1.14 : party.satisfaction < 45 ? 0.72 : 1));
+  if (quality >= 92) {
+    state.today.perfect += 1;
+    state.stats.perfect += 1;
+    log(state, `A near-perfect gaiwan: the lid sings softly against the bowl.`, `一杯近乎完美的盖碗茶：碗盖轻响，像在唱歌。`, 'good');
+  }
+  return { ok: true, quality, bill: party.bill, tip: party.tip };
+}
+
+function finishParty(state, party, lost = false) {
+  const table = party.tableId ? tableById(state, party.tableId) : null;
+  if (table) table.partyId = null;
+  if (lost) {
+    party.status = 'lost';
+    state.today.lost += 1;
+    state.stats.lost += 1;
+    state.reputation = clamp(state.reputation - (party.status === 'waiting' ? 0.7 : 1.1), 0, 100);
+    state.harmony = clamp(state.harmony - 0.35, 0, 100);
+    const arch = ARCHETYPES.find(a => a.id === party.archetype);
+    log(state, `${arch.name.en} leave without tea. The room notices.`, `${arch.name.zh}没喝上茶就走了，屋里的人都看见了。`, 'bad');
+    return;
+  }
+  party.status = 'done';
+  state.today.served += 1;
+  state.stats.served += 1;
+  state.today.revenue = round2(state.today.revenue + party.bill);
+  state.today.tips = round2(state.today.tips + party.tip);
+  state.stats.revenue = round2(state.stats.revenue + party.bill);
+  state.stats.tips = round2(state.stats.tips + party.tip);
+  state.today.satisfactionTotal += party.satisfaction;
+  state.today.satisfactionCount += 1;
+  const repDelta = (party.satisfaction - 62) / 78;
+  state.reputation = clamp(state.reputation + repDelta, 0, 100);
+  if (party.archetype === 'poets' || party.archetype === 'musicians') {
+    state.culture = clamp(state.culture + (party.satisfaction > 72 ? 0.24 : 0.08) * (state.upgrades.includes('calligraphy') ? 1.45 : 1), 0, 100);
+  }
+  if (party.archetype === 'elders' || party.archetype === 'workers') {
+    state.harmony = clamp(state.harmony + (party.satisfaction > 68 ? 0.2 : 0.04), 0, 100);
+  }
+}
+
+export function tick(state, minutes = 1) {
+  if (state.phase !== 'service' || state.paused) return state;
+  const steps = Math.max(0, Math.floor(minutes));
+  for (let i = 0; i < steps; i++) {
+    state.minute += 1;
+    if (state.minute <= LAST_ARRIVAL && state.minute >= state.nextArrival) {
+      const waiting = state.parties.filter(p => p.status === 'waiting').length;
+      if (waiting < 8) spawnParty(state);
+      const baseGap = rand(state, 27, 46) / demandMultiplier(state);
+      state.nextArrival = state.minute + Math.max(13, Math.round(baseGap));
+    }
+    for (const party of [...state.parties]) {
+      if (party.status === 'waiting' || party.status === 'seated') {
+        party.waitMinutes += 1;
+        const patienceLoss = party.status === 'waiting' ? 1 : 0.72;
+        party.patience -= patienceLoss;
+        if (party.patience <= 0) finishParty(state, party, true);
+      } else if (party.status === 'drinking') {
+        party.lingerLeft -= 1;
+        if (party.lingerLeft <= 0) finishParty(state, party, false);
+      }
+    }
+    const active = state.parties.some(p => ['waiting', 'seated', 'drinking'].includes(p.status));
+    if (state.minute >= DAY_END || (state.minute > LAST_ARRIVAL && !active)) {
+      closeService(state);
+      break;
+    }
+  }
+  return state;
+}
+
+export function closeService(state) {
+  if (state.phase !== 'service') return { ok: false };
+  for (const party of [...state.parties]) {
+    if (party.status === 'drinking') finishParty(state, party, false);
+    else if (party.status === 'waiting' || party.status === 'seated') finishParty(state, party, true);
+  }
+  if (state.eventQueue.length) {
+    state.phase = 'event';
+    state.pendingEvent = state.eventQueue.shift();
+  } else {
+    settleDay(state);
+  }
+  return { ok: true, phase: state.phase };
+}
+
+export function currentEvent(state) {
+  if (!state.pendingEvent) return null;
+  const source = state.pendingEvent.kind === 'story' ? STORIES[state.pendingEvent.id] : EVENTS.find(e => e.id === state.pendingEvent.id);
+  return source ? { ...source, kind: state.pendingEvent.kind, id: state.pendingEvent.id } : null;
+}
+
+function applyEffects(state, effects = {}) {
+  const stageBoost = state.upgrades.includes('stage') ? 1.25 : 1;
+  if (effects.money) state.money = round2(state.money + effects.money);
+  if (effects.reputation) state.reputation = clamp(state.reputation + effects.reputation * stageBoost, 0, 100);
+  if (effects.culture) state.culture = clamp(state.culture + effects.culture * stageBoost, 0, 100);
+  if (effects.harmony) state.harmony = clamp(state.harmony + effects.harmony * stageBoost, 0, 100);
+}
+
+export function chooseEvent(state, choiceIndex) {
+  const event = currentEvent(state);
+  if (!event || !event.choices[choiceIndex]) return { ok: false };
+  const choice = event.choices[choiceIndex];
+  applyEffects(state, choice.effects);
+  if (choice.flag) state.flags[choice.flag] = true;
+  if (event.kind === 'story') state.storyDone.push(event.id);
+  state.today.eventEffects.push({ id: event.id, choice: choiceIndex, result: choice.result });
+  log(state, choice.result.en, choice.result.zh, 'story');
+  state.pendingEvent = null;
+  if (state.eventQueue.length) {
+    state.pendingEvent = state.eventQueue.shift();
+    state.phase = 'event';
+  } else {
+    settleDay(state);
+  }
+  return { ok: true, result: choice.result, phase: state.phase };
+}
+
+export function wagesDue(state) {
+  return STAFF.reduce((sum, s) => sum + staffCount(state, s.id) * (s.wage + Math.max(0, staffLevel(state, s.id) - 1) * 18), 0);
+}
+
+export function settleDay(state) {
+  if (state.phase === 'settlement' || state.phase === 'finished') return state.today;
+  const wages = wagesDue(state);
+  const spoilageRate = state.upgrades.includes('cellar') ? 0.025 : 0.05;
+  let spoilage = 0;
+  for (const item of [...TEAS, ...SNACKS]) {
+    const lost = Math.floor(state.stock[item.id] * spoilageRate);
+    if (lost > 0) {
+      state.stock[item.id] -= lost;
+      spoilage += lost * item.cost;
+    }
+  }
+  state.today.wages = wages;
+  state.today.spoilage = round2(spoilage);
+  state.today.net = round2(state.today.revenue + state.today.tips - state.today.ingredientCost - wages - state.today.rent - spoilage);
+  state.today.avgSatisfaction = state.today.satisfactionCount
+    ? Math.round(state.today.satisfactionTotal / state.today.satisfactionCount)
+    : 0;
+  state.money = round2(state.money + state.today.revenue + state.today.tips - wages - state.today.rent);
+  state.stats.days.push({ day: state.day, ...state.today });
+  state.phase = state.day >= 28 ? 'finished' : 'settlement';
+  if (state.phase === 'finished') state.ending = evaluateEnding(state);
+  log(state, `Day ${state.day} settled: net ¥${state.today.net}.`, `第 ${state.day} 天结算：净收益 ¥${state.today.net}。`, state.today.net >= 0 ? 'good' : 'bad');
+  return state.today;
+}
+
+export function nextDay(state) {
+  if (state.phase !== 'settlement' || state.day >= 28) return { ok: false };
+  state.day += 1;
+  beginDay(state);
+  return { ok: true, day: state.day };
+}
+
+export function buyStock(state, itemId, packs = 1) {
+  const item = [...TEAS, ...SNACKS].find(x => x.id === itemId);
+  if (!item || state.day < item.unlock) return { ok: false, reason: 'locked' };
+  const qty = 12 * packs;
+  const cost = Math.round(item.cost * qty * 0.92);
+  if (state.money < cost) return { ok: false, reason: 'money' };
+  state.money = round2(state.money - cost);
+  state.stock[itemId] += qty;
+  return { ok: true, qty, cost };
+}
+
+export function setPrice(state, itemId, delta) {
+  const item = [...TEAS, ...SNACKS].find(x => x.id === itemId);
+  if (!item) return { ok: false };
+  const min = Math.ceil(item.price * 0.65);
+  const max = Math.ceil(item.price * 1.75);
+  state.prices[itemId] = clamp(state.prices[itemId] + delta, min, max);
+  return { ok: true, price: state.prices[itemId] };
+}
+
+export function hireStaff(state, staffId) {
+  const def = STAFF.find(s => s.id === staffId);
+  const current = state.staff[staffId];
+  if (!def || !current || current.count >= def.max) return { ok: false, reason: 'max' };
+  if (state.money < def.hire) return { ok: false, reason: 'money' };
+  state.money = round2(state.money - def.hire);
+  current.count += 1;
+  current.level = Math.max(1, current.level);
+  return { ok: true, count: current.count };
+}
+
+export function trainStaff(state, staffId) {
+  const current = state.staff[staffId];
+  if (!current || current.count < 1 || current.level >= 3) return { ok: false, reason: 'max' };
+  const cost = 520 + current.level * 320;
+  if (state.money < cost) return { ok: false, reason: 'money' };
+  state.money = round2(state.money - cost);
+  current.level += 1;
+  return { ok: true, level: current.level, cost };
+}
+
+export function buyUpgrade(state, upgradeId) {
+  const def = UPGRADES.find(u => u.id === upgradeId);
+  if (!def || state.upgrades.includes(upgradeId)) return { ok: false, reason: 'owned' };
+  if (state.money < def.cost) return { ok: false, reason: 'money' };
+  state.money = round2(state.money - def.cost);
+  state.upgrades.push(upgradeId);
+  const layout = TABLE_LAYOUT.find(t => t.upgrade === upgradeId);
+  if (layout && !state.tables.some(t => t.id === layout.id)) state.tables.push({ ...layout, partyId: null });
+  if (upgradeId === 'calligraphy') state.culture = clamp(state.culture + 4, 0, 100);
+  if (upgradeId === 'plants') state.harmony = clamp(state.harmony + 4, 0, 100);
+  if (upgradeId === 'lanterns') state.reputation = clamp(state.reputation + 3, 0, 100);
+  return { ok: true };
+}
+
+export function storyProgress(state) {
+  const arcs = ['singer', 'teacher', 'rider', 'farmer'];
+  return arcs.map(arc => ({
+    arc,
+    done: state.storyDone.filter(id => STORIES[id]?.arc === arc).length,
+    total: Object.values(STORIES).filter(s => s.arc === arc).length
+  }));
+}
+
+export function finalScore(state) {
+  const story = storyProgress(state).reduce((sum, x) => sum + x.done, 0) / 16 * 100;
+  const moneyScore = clamp((state.money + 500) / 165, 0, 100);
+  return Math.round(
+    moneyScore * 0.22 + state.reputation * 0.24 + state.culture * 0.22 + state.harmony * 0.2 + story * 0.12
+  );
+}
+
+export function evaluateEnding(state) {
+  const score = finalScore(state);
+  let id = 'fragile';
+  if (state.money < -250 || state.reputation < 18) id = 'closed';
+  else if (state.culture >= 72 && state.harmony >= 68) id = 'culturalHouse';
+  else if (state.harmony >= 76 && state.reputation >= 62) id = 'livingRoom';
+  else if (state.money >= 9500 && state.reputation >= 55) id = 'prosperous';
+  const ending = ENDINGS.find(e => e.id === id);
+  return { ...ending, score };
+}
+
+export function serialize(state) {
+  return JSON.stringify({ ...state, savedAt: new Date().toISOString() });
+}
+
+export function deserialize(json) {
+  const data = typeof json === 'string' ? JSON.parse(json) : json;
+  if (!data || data.version !== SAVE_VERSION || typeof data.day !== 'number' || !Array.isArray(data.tables)) {
+    throw new Error('Unsupported or corrupt save');
+  }
+  const base = createGame(data.seed || 20261214);
+  const state = { ...base, ...data };
+  state.tables = data.tables.map(t => ({ ...t }));
+  state.parties = Array.isArray(data.parties) ? data.parties : [];
+  state.journal = Array.isArray(data.journal) ? data.journal : [];
+  return state;
+}
+
+export function clockLabel(minute) {
+  const h = Math.floor(minute / 60);
+  const m = Math.floor(minute % 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
