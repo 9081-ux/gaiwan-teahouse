@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Gaiwan: A Chengdu Teahouse — an original 28-day simulation and management game about seating neighbours, brewing tea, and keeping a lane's living room alive.">
+  <meta name="theme-color" content="#2f2118">
+  <title>Gaiwan: A Chengdu Teahouse</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='38' r='24' fill='%23f3e5c3'/%3E%3Cpath d='M12 34h40c-3 14-11 21-20 21S15 48 12 34Z' fill='%237a4a2b'/%3E%3Cellipse cx='32' cy='31' rx='17' ry='6' fill='%23d9a441'/%3E%3Cpath d='M24 20c4-5-3-7 1-12M36 20c4-5-3-7 1-12' stroke='%2352796f' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">盖</div>
+        <div>
+          <h1 id="game-title">Gaiwan</h1>
+          <p id="game-subtitle">A Chengdu Teahouse · 成都茶馆</p>
+        </div>
+      </div>
+      <div class="day-clock" aria-live="polite">
+        <strong id="day-label">Day 1 / 28</strong>
+        <span id="clock-label">09:00</span>
+        <span id="weather-label"></span>
+      </div>
+      <div class="stats" id="stats"></div>
+      <nav class="top-actions" aria-label="Game controls">
+        <button id="pause-btn" class="icon-btn" type="button" title="Pause / resume (P)">Ⅱ</button>
+        <button id="speed-btn" class="icon-btn wide" type="button" title="Service speed (F)">1×</button>
+        <button id="sound-btn" class="icon-btn" type="button" title="Sound on/off">♪</button>
+        <button id="lang-btn" class="icon-btn wide" type="button" title="Language (L)">中文</button>
+        <button id="save-btn" class="icon-btn" type="button" title="Save (S)">▣</button>
+        <button id="help-btn" class="icon-btn" type="button" title="Help">?</button>
+      </nav>
+    </header>
+
+    <main class="layout">
+      <section class="stage-panel" aria-label="Teahouse">
+        <div class="canvas-wrap" id="canvas-wrap">
+          <canvas id="scene" width="1000" height="650" aria-label="Animated Chengdu teahouse interior"></canvas>
+          <div class="phase-banner" id="phase-banner"></div>
+          <div class="objective-card" id="objective-card"></div>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
+
+        <section class="brew-station" id="brew-station" aria-label="Brewing station"></section>
+      </section>
+
+      <aside class="side-panel">
+        <div class="tabs" role="tablist" aria-label="Management panels">
+          <button type="button" role="tab" data-tab="service" class="tab active"></button>
+          <button type="button" role="tab" data-tab="manage" class="tab"></button>
+          <button type="button" role="tab" data-tab="stories" class="tab"></button>
+          <button type="button" role="tab" data-tab="journal" class="tab"></button>
+        </div>
+        <div id="panel-content" class="panel-content"></div>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span id="footer-controls"></span>
+      <span id="save-status"></span>
+    </footer>
+  </div>
+
+  <div id="modal-root"></div>
+  <noscript>This game needs JavaScript enabled.</noscript>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
