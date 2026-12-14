@@ -54,8 +54,8 @@ export function createGame(seed = 20261214, difficulty = 'standard') {
     harmony: 55,
     prices: Object.fromEntries([...TEAS, ...SNACKS].map(x => [x.id, x.price])),
     stock: {
-      jasmine: 42, maofeng: 30, biluochun: 22, puer: 26, oolong: 0, white: 0, red: 0, reserve: 0,
-      seeds: 36, peanuts: 28, cake: 0, dumpling: 0
+      jasmine: 42, maofeng: 30, biluochun: 22, puer: 26, oolong: 0, white: 0, darktea: 0, red: 0, reserve: 0, zhuyeqing: 0,
+      seeds: 36, peanuts: 28, cake: 0, lianggao: 0, dumpling: 0, dohua: 0
     },
     staff: {
       server: { count: 1, level: 1 },
@@ -159,6 +159,7 @@ function spawnParty(state) {
   const snack = snacks.length && nextRandom(state) < 0.58 ? pick(state, snacks) : null;
   const hostBonus = staffCount(state, 'host') * (7 + staffLevel(state, 'host') * 2);
   const plantsBonus = state.upgrades.includes('plants') ? 6 : 0;
+  const awningBonus = state.upgrades.includes('awning') && ['rain', 'heat', 'cold'].includes(state.weather.id) ? 1.12 : 1;
   const party = {
     id: `p${state.nextPartyId++}`,
     archetype: archetype.id,
@@ -168,7 +169,7 @@ function spawnParty(state) {
     tableId: null,
     teaId: tea.id,
     snackId: snack?.id || null,
-    patience: Math.round(archetype.patience * 0.84 * state.weather.patience + hostBonus + plantsBonus),
+    patience: Math.round(archetype.patience * 0.84 * state.weather.patience * awningBonus + hostBonus + plantsBonus),
     maxPatience: 0,
     satisfaction: 55,
     quality: null,
@@ -228,7 +229,7 @@ export function seatParty(state, partyId, tableId) {
   party.status = 'seated';
   party.tableId = table.id;
   party.seatScore = score;
-  party.satisfaction = clamp(42 + (score - 52) * 0.82, 18, 94);
+  party.satisfaction = clamp(42 + (score - 52) * 0.82 + (state.upgrades.includes('bambooChairs') ? 4 : 0), 18, 94);
   party.patience = Math.max(party.patience, 34 + staffCount(state, 'server') * 6);
   table.partyId = party.id;
   const arch = ARCHETYPES.find(a => a.id === party.archetype);
@@ -295,7 +296,7 @@ export function serveParty(state, partyId, needle, temp) {
   party.bill = round2(baseBill);
   party.tip = round2(baseBill * clamp((party.satisfaction - 48) / 260, 0, 0.24) * serverTip);
   party.status = 'drinking';
-  party.lingerLeft = Math.round(rand(state, arch.linger[0], arch.linger[1]) * (party.satisfaction > 82 ? 1.14 : party.satisfaction < 45 ? 0.72 : 1) * (state.upgrades.includes('calligraphy') && (arch.id === 'poets' || arch.id === 'musicians') ? 1.18 : 1));
+  party.lingerLeft = Math.round(rand(state, arch.linger[0], arch.linger[1]) * (party.satisfaction > 82 ? 1.14 : party.satisfaction < 45 ? 0.72 : 1) * (state.upgrades.includes('calligraphy') && (arch.id === 'poets' || arch.id === 'musicians') ? 1.18 : 1) * (state.upgrades.includes('bambooChairs') ? 1.08 : 1));
   party.refillIn = Math.max(12, Math.round(party.lingerLeft * 0.45));
   if (quality >= 92) {
     state.today.perfect += 1;
@@ -319,7 +320,10 @@ function checkAchievements(state) {
   if (state.culture >= 50) unlockAchievement(state, 'culture50');
   if (state.harmony >= 75) unlockAchievement(state, 'harmony75');
   if (state.money >= 6000) unlockAchievement(state, 'fullTill');
-  if (storyProgress(state).some(x => x.done === x.total)) unlockAchievement(state, 'storyArc');
+  if (state.stats.served >= 300) unlockAchievement(state, 'threeHundredTables');
+  const progress = storyProgress(state);
+  if (progress.some(x => x.done === x.total)) unlockAchievement(state, 'storyArc');
+  if (progress.every(x => x.done === x.total)) unlockAchievement(state, 'allArcs');
 }
 
 export function refillParty(state, partyId) {
@@ -590,11 +594,13 @@ export function buyUpgrade(state, upgradeId) {
   if (upgradeId === 'calligraphy') state.culture = clamp(state.culture + 4, 0, 100);
   if (upgradeId === 'plants') state.harmony = clamp(state.harmony + 4, 0, 100);
   if (upgradeId === 'lanterns') state.reputation = clamp(state.reputation + 3, 0, 100);
+  if (upgradeId === 'awning') state.reputation = clamp(state.reputation + 2, 0, 100);
+  if (upgradeId === 'bambooChairs') state.harmony = clamp(state.harmony + 2, 0, 100);
   return { ok: true };
 }
 
 export function storyProgress(state) {
-  const arcs = ['singer', 'teacher', 'rider', 'farmer'];
+  const arcs = ['singer', 'teacher', 'rider', 'farmer', 'barber', 'xiaoman'];
   return arcs.map(arc => ({
     arc,
     done: state.storyDone.filter(id => STORIES[id]?.arc === arc).length,
@@ -603,7 +609,7 @@ export function storyProgress(state) {
 }
 
 export function finalScore(state) {
-  const story = storyProgress(state).reduce((sum, x) => sum + x.done, 0) / 16 * 100;
+  const story = storyProgress(state).reduce((sum, x) => sum + x.done, 0) / Object.keys(STORIES).length * 100;
   const moneyScore = clamp((state.money + 500) / 105, 0, 100);
   return Math.round(
     moneyScore * 0.22 + state.reputation * 0.24 + state.culture * 0.22 + state.harmony * 0.2 + story * 0.12

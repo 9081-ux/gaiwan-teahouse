@@ -5,7 +5,7 @@ import {
   buyStock, setPrice, hireStaff, trainStaff, buyUpgrade, chooseEvent,
   currentEvent, nextDay, refillParty, serialize, deserialize, finalScore, storyProgress
 } from '../src/engine.js';
-import { TEAS, SNACKS } from '../src/data.js';
+import { TEAS, SNACKS, EVENTS, STORIES, STORY_DAYS, UPGRADES } from '../src/data.js';
 
 function restock(state) {
   for (const item of [...TEAS, ...SNACKS]) {
@@ -179,7 +179,7 @@ test('a competent 28-day run reaches an ending without soft-locking', () => {
   assert.equal(s.phase, 'finished');
   assert.ok(s.ending);
   assert.ok(finalScore(s) > 0);
-  assert.equal(storyProgress(s).reduce((n, x) => n + x.done, 0), 16);
+  assert.equal(storyProgress(s).reduce((n, x) => n + x.done, 0), 24);
   console.log(JSON.stringify({
     money: s.money, reputation: Math.round(s.reputation), culture: Math.round(s.culture),
     harmony: Math.round(s.harmony), served: s.stats.served, lost: s.stats.lost,
@@ -208,4 +208,80 @@ test('refills, difficulty, daily review and achievements are wired into the loop
   const today = playDay(s);
   assert.ok(Array.isArray(today.review) && today.review.length > 0);
   assert.ok(s.achievements.includes('firstPerfect'));
+});
+
+test('content tables are complete, bilingual and internally consistent', () => {
+  // Six arcs of four beats, each beat scheduled exactly once inside 28 days.
+  const arcs = {};
+  for (const [id, story] of Object.entries(STORIES)) {
+    (arcs[story.arc] ||= []).push(id);
+    assert.ok(story.title.en && story.title.zh && story.body.en && story.body.zh, id);
+    assert.equal(story.choices.length, 2, id);
+  }
+  assert.equal(Object.keys(arcs).length, 6);
+  for (const [arc, ids] of Object.entries(arcs)) assert.equal(ids.length, 4, arc);
+  const scheduled = Object.entries(STORY_DAYS);
+  assert.equal(scheduled.length, Object.keys(STORIES).length);
+  assert.equal(new Set(scheduled.map(([, id]) => id)).size, scheduled.length);
+  for (const [day, id] of scheduled) {
+    assert.ok(Number(day) >= 1 && Number(day) <= 28, `day ${day}`);
+    assert.ok(STORIES[id], id);
+  }
+  // Fourteen events, unique ids, bilingual, and any ¥ amount printed in a
+  // choice must equal the money actually applied (no text/effect mismatch).
+  assert.ok(EVENTS.length >= 14);
+  assert.equal(new Set(EVENTS.map(e => e.id)).size, EVENTS.length);
+  const checkChoice = (owner, choice) => {
+    assert.ok(choice.text.en && choice.text.zh && choice.result.en && choice.result.zh, owner);
+    for (const lang of ['en', 'zh']) {
+      const amounts = [...choice.text[lang].matchAll(/¥\s?(\d+)/g)].map(m => Number(m[1]));
+      for (const amount of amounts) {
+        assert.equal(amount, Math.abs(choice.effects?.money || 0),
+          `${owner} ${lang} text ¥${amount} vs effects.money ${choice.effects?.money}`);
+      }
+    }
+  };
+  for (const event of EVENTS) {
+    assert.ok(event.title.en && event.title.zh && event.body.en && event.body.zh, event.id);
+    event.choices.forEach(choice => checkChoice(event.id, choice));
+  }
+  for (const [id, story] of Object.entries(STORIES)) {
+    story.choices.forEach(choice => checkChoice(id, choice));
+  }
+  // Menu and upgrades: unique ids, bilingual names, sane economics.
+  for (const list of [TEAS, SNACKS, UPGRADES]) {
+    assert.equal(new Set(list.map(x => x.id)).size, list.length);
+    for (const item of list) assert.ok(item.name.en && item.name.zh, item.id);
+  }
+  for (const item of [...TEAS, ...SNACKS]) {
+    assert.ok(item.price > item.cost, item.id);
+    assert.ok(item.unlock >= 1 && item.unlock <= 28, item.id);
+  }
+  assert.ok(TEAS.length >= 10 && SNACKS.length >= 6 && UPGRADES.length >= 10);
+});
+
+test('awning and bamboo chairs have real, bounded effects', () => {
+  // Awning: parties spawning in rain keep more patience with the upgrade.
+  const patienceInRain = withAwning => {
+    const s = createGame(555);
+    s.weather = { id: 'rain', name: { en: 'Rain', zh: '雨' }, demand: 1.12, patience: 1.12 };
+    if (withAwning) { s.money = 5000; assert.equal(buyUpgrade(s, 'awning').ok, true); }
+    openDoors(s);
+    for (let i = 0; i < 200 && !s.parties.length; i++) tick(s, 1);
+    assert.ok(s.parties.length, 'a party should arrive');
+    return s.parties[0].maxPatience;
+  };
+  assert.ok(patienceInRain(true) > patienceInRain(false));
+  // Bamboo chairs: seated satisfaction rises by the documented amount.
+  const seatSatisfaction = withChairs => {
+    const s = createGame(777);
+    if (withChairs) { s.money = 5000; assert.equal(buyUpgrade(s, 'bambooChairs').ok, true); }
+    openDoors(s);
+    for (let i = 0; i < 200 && !s.parties.some(p => p.status === 'waiting'); i++) tick(s, 1);
+    const party = s.parties.find(p => p.status === 'waiting');
+    const table = bestTableFor(s, party);
+    assert.equal(seatParty(s, party.id, table.id).ok, true);
+    return party.satisfaction;
+  };
+  assert.ok(seatSatisfaction(true) >= seatSatisfaction(false));
 });

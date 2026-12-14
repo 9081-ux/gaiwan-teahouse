@@ -4,7 +4,7 @@ import {
   nextDay, closeService, refillParty, serialize, deserialize, clockLabel, partyById, tableById,
   teaById, snackById, compatibility, storyProgress, finalScore
 } from './engine.js';
-import { TEAS, SNACKS, STAFF, UPGRADES, ARCHETYPES } from './data.js';
+import { TEAS, SNACKS, STAFF, UPGRADES, ARCHETYPES, STORIES } from './data.js';
 import { TEXT, t, local } from './i18n.js';
 import { drawScene, tableAtPoint, archetypeName } from './render.js';
 import { TeaAudio } from './audio.js';
@@ -495,7 +495,9 @@ const ARC_INFO = {
   singer: { en: ['Auntie Luo', 'A retired Sichuan-opera singer who has not sung in public for nine years.'], zh: ['罗姨', '退休川剧演员，九年没在人前唱过。'] },
   teacher: { en: ['Teacher Shen', 'A retired teacher grading essays nobody assigned, writing to a student from forty years ago.'], zh: ['沈老师', '退休教师，批改没人布置的作文，给四十年前的学生写信。'] },
   rider: { en: ['Ma Jun', 'A delivery rider with twenty minutes between orders and a daughter who draws suns in corners.'], zh: ['马骏', '骑手，两单之间有二十分钟，女儿总把太阳画在角落。'] },
-  farmer: { en: ['He Qiang', 'A Mengding tea grower who wants the menu to remember whose hands picked the leaf.'], zh: ['何强', '蒙顶茶农，希望菜单记得采茶人的手。'] }
+  farmer: { en: ['He Qiang', 'A Mengding tea grower who wants the menu to remember whose hands picked the leaf.'], zh: ['何强', '蒙顶茶农，希望菜单记得采茶人的手。'] },
+  barber: { en: ['Zhou the Barber', 'Forty-one years under the banyan tree, one razor, and a son in Shenzhen who wants him to retire.'], zh: ['剃头匠老周', '黄葛树下四十一年，一把剃刀，还有个想让他退休的深圳儿子。'] },
+  xiaoman: { en: ['Lin Xiaoman', 'Twenty-eight, home from Shanghai with a recorder, catching the lane’s sounds before they change.'], zh: ['林小满', '二十八岁，从上海回来，带着录音笔，想在巷子变样前留住它的声音。'] }
 };
 
 const ACHIEVEMENTS = [
@@ -505,7 +507,9 @@ const ACHIEVEMENTS = [
   { id:'culture50', name:{en:'Culture Takes Root',zh:'文化生根'}, desc:{en:'Reach 50 culture.',zh:'文化达到 50。'} },
   { id:'harmony75', name:{en:'A Kind Room',zh:'和气满屋'}, desc:{en:'Reach 75 harmony.',zh:'和气达到 75。'} },
   { id:'fullTill', name:{en:'Full Till',zh:'柜台充盈'}, desc:{en:'Hold ¥6,000 in cash.',zh:'现金达到 6000 元。'} },
-  { id:'storyArc', name:{en:'A Story Completed',zh:'故事圆满'}, desc:{en:'Complete any neighbour’s full arc.',zh:'完成任意一位邻里的完整故事线。'} }
+  { id:'storyArc', name:{en:'A Story Completed',zh:'故事圆满'}, desc:{en:'Complete any neighbour’s full arc.',zh:'完成任意一位邻里的完整故事线。'} },
+  { id:'threeHundredTables', name:{en:'Three Hundred Tables',zh:'三百桌迎客'}, desc:{en:'Serve 300 parties.',zh:'接待 300 桌客人。'} },
+  { id:'allArcs', name:{en:'The Whole Lane',zh:'整条巷子'}, desc:{en:'Complete all six neighbours’ arcs.',zh:'完成六位邻里的全部故事线。'} }
 ];
 
 function renderStories() {
@@ -525,7 +529,7 @@ function renderStories() {
         [t(lang, 'goalHarmony'), Math.round(state.harmony), state.harmony]
       ].map(([label, value, pct]) => `<article class="story-card"><div class="card-top"><span>${esc(label)}</span><b>${esc(value)}</b></div><div class="progress-line"><i style="width:${pct}%"></i></div></article>`).join('')}
     </div></section>
-    <section class="panel-section"><h2>${esc(t(lang, 'achievements'))}<small>${state.achievements.length} / 7</small></h2><div class="card-list">
+    <section class="panel-section"><h2>${esc(t(lang, 'achievements'))}<small>${state.achievements.length} / ${ACHIEVEMENTS.length}</small></h2><div class="card-list">
       ${ACHIEVEMENTS.map(a => `<article class="story-card"><div class="card-top"><span class="card-title">${state.achievements.includes(a.id) ? '◆' : '◇'} ${esc(local(lang, a.name))}</span><span class="badge">${state.achievements.includes(a.id) ? '✓' : '—'}</span></div><p class="muted small">${esc(local(lang, a.desc))}</p></article>`).join('')}
     </div></section>`;
 }
@@ -756,7 +760,7 @@ function showEnding() {
       ${reportItem(t(lang, 'harmony'), Math.round(state.harmony))}
       ${reportItem(t(lang, 'served'), state.stats.served)}
       ${reportItem(t(lang, 'perfectCups'), state.stats.perfect)}
-      ${reportItem(t(lang, 'storyArcs'), `${state.storyDone.length} / 16`)}
+      ${reportItem(t(lang, 'storyArcs'), `${state.storyDone.length} / ${Object.keys(STORIES).length}`)}
     </div>
     <div class="modal-actions"><button class="btn primary" id="ending-again" type="button">${esc(t(lang, 'playAgain'))}</button>
     <button class="btn" id="ending-look" type="button">${esc(t(lang, 'keepLooking'))}</button></div>`, 'ending');

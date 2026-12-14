@@ -5,15 +5,19 @@ export const TEAS = [
   { id:'puer', name:{en:'Aged Pu-erh', zh:'陈年普洱'}, price:26, cost:15, temp:'boiling', ideal:[58,84], unlock:1, note:{en:'Dark, patient, made for long conversations.', zh:'沉稳耐泡，宜长谈。'} },
   { id:'oolong', name:{en:'Tieguanyin Oolong', zh:'铁观音'}, price:30, cost:20, temp:'boiling', ideal:[54,80], unlock:5, note:{en:'Orchid aroma and a clean mineral finish.', zh:'兰香清冽，喉韵干净。'} },
   { id:'white', name:{en:'White Peony', zh:'白牡丹'}, price:32, cost:21, temp:'cool', ideal:[36,60], unlock:9, note:{en:'Soft hay, apricot, quiet confidence.', zh:'毫香杏韵，温润安静。'} },
+  { id:'darktea', name:{en:'Ya’an Dark Tea', zh:'雅安藏茶'}, price:22, cost:12, temp:'boiling', ideal:[60,86], unlock:10, note:{en:'Fermented and earthy — the elders’ winter coat.', zh:'发酵醇厚，是老人们的冬衣。'} },
   { id:'red', name:{en:'Gongfu Red Tea', zh:'工夫红茶'}, price:34, cost:24, temp:'warm', ideal:[48,74], unlock:13, note:{en:'Honeyed and generous, best shared slowly.', zh:'蜜香醇厚，宜慢慢分饮。'} },
-  { id:'reserve', name:{en:'Old-Tree Reserve', zh:'古树珍藏'}, price:52, cost:38, temp:'boiling', ideal:[62,86], unlock:17, note:{en:'A small cake kept for people who notice.', zh:'小小一饼，只待懂茶的人。'} }
+  { id:'reserve', name:{en:'Old-Tree Reserve', zh:'古树珍藏'}, price:52, cost:38, temp:'boiling', ideal:[62,86], unlock:17, note:{en:'A small cake kept for people who notice.', zh:'小小一饼，只待懂茶的人。'} },
+  { id:'zhuyeqing', name:{en:'Zhuyeqing', zh:'竹叶青'}, price:44, cost:31, temp:'cool', ideal:[38,62], unlock:21, note:{en:'Emei Mountain leaves, standing upright in the cup.', zh:'峨眉山茶，芽叶在杯中竖立。'} }
 ];
 
 export const SNACKS = [
   { id:'seeds', name:{en:'Roasted Seeds', zh:'瓜子'}, price:8, cost:5, unlock:1 },
   { id:'peanuts', name:{en:'Sichuan Peanuts', zh:'怪味花生'}, price:10, cost:6, unlock:1 },
   { id:'cake', name:{en:'Osmanthus Cake', zh:'桂花糕'}, price:14, cost:9, unlock:5 },
-  { id:'dumpling', name:{en:'Zhong Dumplings', zh:'钟水饺'}, price:18, cost:11, unlock:12 }
+  { id:'lianggao', name:{en:'Brown-Sugar Liang Gao', zh:'红糖凉糕'}, price:9, cost:5, unlock:8 },
+  { id:'dumpling', name:{en:'Zhong Dumplings', zh:'钟水饺'}, price:18, cost:11, unlock:12 },
+  { id:'dohua', name:{en:'Savoury Douhua', zh:'豆花'}, price:12, cost:7, unlock:15 }
 ];
 
 export const TABLE_LAYOUT = [
@@ -52,7 +56,9 @@ export const UPGRADES = [
   { id:'plants', name:{en:'Courtyard greens', zh:'庭院绿植'}, cost:520, desc:{en:'Harmony and patience improve.', zh:'和气与耐心提升。'} },
   { id:'stage', name:{en:'Small storytelling stage', zh:'小书场'}, cost:1400, desc:{en:'Story events have stronger effects.', zh:'故事事件效果更强。'} },
   { id:'lanterns', name:{en:'Lantern canopy', zh:'灯笼天棚'}, cost:900, desc:{en:'Evening demand rises; the lane glows.', zh:'傍晚客流提升，巷子亮起来。'} },
-  { id:'cellar', name:{en:'Dry tea cellar', zh:'干仓茶窖'}, cost:780, desc:{en:'Spoilage halves; premium tea keeps better.', zh:'损耗减半，好茶更耐存。'} }
+  { id:'cellar', name:{en:'Dry tea cellar', zh:'干仓茶窖'}, cost:780, desc:{en:'Spoilage halves; premium tea keeps better.', zh:'损耗减半，好茶更耐存。'} },
+  { id:'awning', name:{en:'Canvas awning', zh:'帆布雨棚'}, cost:850, desc:{en:'Rain, heat and cold sting less: guests stay patient in rough weather.', zh:'雨天热天冷天都好过些：坏天气里客人更耐心。'} },
+  { id:'bambooChairs', name:{en:'New bamboo chairs', zh:'新竹椅'}, cost:620, desc:{en:'Guests settle happier and linger a little longer.', zh:'坐得舒服，客人更满意，也愿意多坐一会儿。'} }
 ];
 
 export const WEATHERS = [
@@ -95,6 +101,30 @@ export const EVENTS = [
   { id:'powerCut', title:{en:'The lights go out', zh:'停电了'}, body:{en:'A summer blackout. The kettle still works; the ceiling fans do not.', zh:'夏日停电。壶还能烧，吊扇却转不动了。'}, choices:[
     { text:{en:'Light candles, slow down', zh:'点蜡烛，慢下来'}, effects:{culture:5, harmony:3, reputation:-1}, result:{en:'Faces look younger by candlelight. Nobody checks a phone for an hour.', zh:'烛光里人人显得年轻，一个小时没人看手机。'} },
     { text:{en:'Close early and rest staff', zh:'提前打烊，让员工休息'}, effects:{harmony:2, money:-180}, result:{en:'You lose an evening and gain a loyal team.', zh:'少赚一晚，换来一支更齐心的队伍。'} }
+  ]},
+  { id:'strayCat', title:{en:'The cat has chosen you', zh:'猫选了你'}, body:{en:'A thin tabby has started sleeping on the warm step by the kettle. It watches guests the way a landlord watches tenants.', zh:'一只瘦花猫开始睡在水壶边的热台阶上，看客人的眼神像房东看房客。'}, choices:[
+    { text:{en:'Keep it: food and a basket (¥150)', zh:'留下它，买猫粮和窝（¥150）'}, effects:{money:-150, harmony:5, reputation:3}, result:{en:'Within a week, regulars are bringing it fish and opinions.', zh:'不到一周，熟客们开始给它带鱼，也带意见。'} },
+    { text:{en:'Call the rescue station', zh:'请动保站来接'}, effects:{harmony:2, culture:2}, result:{en:'It leaves in a carrier, offended. The step stays warm a while.', zh:'它气呼呼地被装进笼子带走。台阶还热了一阵子。'} }
+  ]},
+  { id:'earCleaner', title:{en:'The ear-cleaning master', zh:'掏耳朵的师傅'}, body:{en:'Master Deng, tools in a cloth roll, asks to work the room the old way. Half the elders are already tilting their heads.', zh:'邓师傅把家伙卷在布包里，想按老规矩在茶馆里摆摊。一半老人已经把头侧过去了。'}, choices:[
+    { text:{en:'Welcome him in, old custom', zh:'请他进来，老规矩'}, effects:{harmony:5, culture:4, reputation:2}, result:{en:'Tiny bells, held breath, and sighs of pure surrender.', zh:'小铃轻响，屏息凝神，然后是心满意足的叹气。'} },
+    { text:{en:'One corner only (pitch fee ¥60)', zh:'只在庭院一角（摊位费 ¥60）'}, effects:{money:60, culture:3, harmony:3}, result:{en:'A queue forms by the bamboo. Nobody minds waiting.', zh:'竹影边排起队，没人介意等。'} }
+  ]},
+  { id:'weddingTea', title:{en:'An engagement tea', zh:'一场订婚茶'}, body:{en:'A young couple who met over your gaiwan want their engagement tea here on Saturday morning — thirty guests, and the regulars would have to give up their tables.', zh:'一对在你家盖碗边认识的年轻人，想周六上午在这里办订婚茶——三十位客人，熟客们得让一上午桌子。'}, choices:[
+    { text:{en:'Host it (income ¥380, regulars displaced)', zh:'接下（进账 ¥380，熟客让一上午）'}, effects:{money:380, harmony:-3, reputation:3}, result:{en:'Red dates, longan, and two elders pretending not to cry.', zh:'红枣桂圆，还有两位假装没哭的老人。'} },
+    { text:{en:'Decline, protect the regulars’ morning', zh:'婉拒，护住熟客的上午'}, effects:{harmony:5, reputation:1}, result:{en:'The couple understands. They book the corner table for two instead.', zh:'小两口表示理解，改订了角落的双人桌。'} }
+  ]},
+  { id:'lostChild', title:{en:'A child, separated', zh:'走散的孩子'}, body:{en:'Market day crowds, and a five-year-old crying by your door, holding one shoe. Grandmother is somewhere in the lane.', zh:'赶场天人挤人，一个五岁孩子站在你门口哭，手里攥着一只鞋。奶奶不知在巷子哪一段。'}, choices:[
+    { text:{en:'Stop everything, help search (sweets ¥40)', zh:'停下手里的活帮忙找（买糖安抚 ¥40）'}, effects:{money:-40, harmony:6, reputation:4}, result:{en:'Grandmother arrives at a run, scolding and hugging in the same breath.', zh:'奶奶跑着赶来，一边骂一边抱。'} },
+    { text:{en:'Announce it and keep serving', zh:'请人广播寻人，照常营业'}, effects:{reputation:2, harmony:2}, result:{en:'Found within the hour. The child waves at your signboard, shoe restored.', zh:'一小时内找到了。孩子穿好鞋，朝你的招牌挥手。'} }
+  ]},
+  { id:'lateChat', title:{en:'Longmenzhen past closing', zh:'摆龙门阵到深夜'}, body:{en:'It is Old Chen’s seventieth. The neighbours want to stay past closing, cards and stories, nobody watching the clock.', zh:'老陈七十大寿。邻居们想过了打烊时间还坐着，打牌摆龙门阵，没人看钟。'}, choices:[
+    { text:{en:'Stay open late (tea and power ¥90)', zh:'陪他们坐到深夜（茶水电费 ¥90）'}, effects:{money:-90, harmony:7, culture:3}, result:{en:'At midnight someone sings, badly and beautifully.', zh:'半夜有人唱起歌，跑调，但动听。'} },
+    { text:{en:'Close on time, send a pot with them (¥30)', zh:'按时打烊，送一壶茶带走（¥30）'}, effects:{money:-30, harmony:3}, result:{en:'They carry the pot down the lane like a lantern.', zh:'他们提着茶壶走过巷子，像提着灯笼。'} }
+  ]},
+  { id:'drainFlood', title:{en:'Water at the door', zh:'门口涨水'}, body:{en:'A downpour, a blocked lane drain, and brown water creeping toward your threshold. Guests are lifting their feet onto chair rungs.', zh:'暴雨，巷口排水堵了，浑水往你门槛边漫。客人们把脚搁上椅子横档。'}, choices:[
+    { text:{en:'Pay to clear the drain (¥260)', zh:'请人疏通排水（¥260）'}, effects:{money:-260, reputation:3, harmony:2}, result:{en:'The water retreats. The lane owes you one, and knows it.', zh:'水退了。巷子欠你一个人情，心里有数。'} },
+    { text:{en:'Sandbags with the neighbours (¥60)', zh:'和邻居一起搬沙袋（买沙袋 ¥60）'}, effects:{money:-60, harmony:6, reputation:2}, result:{en:'Wet shoes all round, and tea on the house for the sandbag crew.', zh:'人人湿了鞋，搬沙袋的都喝上了免费茶。'} }
   ]}
 ];
 
@@ -102,7 +132,9 @@ export const STORY_DAYS = {
   3:'singer1', 7:'singer2', 14:'singer3', 21:'singer4',
   4:'teacher1', 10:'teacher2', 17:'teacher3', 24:'teacher4',
   5:'rider1', 11:'rider2', 18:'rider3', 25:'rider4',
-  6:'farmer1', 13:'farmer2', 20:'farmer3', 26:'farmer4'
+  6:'farmer1', 13:'farmer2', 20:'farmer3', 26:'farmer4',
+  2:'barber1', 9:'barber2', 16:'barber3', 23:'barber4',
+  8:'xiaoman1', 15:'xiaoman2', 22:'xiaoman3', 27:'xiaoman4'
 };
 
 export const STORIES = {
@@ -169,6 +201,38 @@ export const STORIES = {
   farmer4:{arc:'farmer',title:{en:'A name on the menu',zh:'菜单上的名字'},body:{en:'He Qiang asks, shyly, whether the menu could say whose hands picked the tea.',zh:'何强有点不好意思地问：菜单上能不能写明这茶是谁采的？'},choices:[
     {text:{en:'Print his name and village',zh:'印上他的名字和村子'},effects:{culture:9,reputation:6,harmony:5},flag:'farmerNamed',result:{en:'Guests start asking for “He Qiang’s cup” by name.',zh:'客人开始点名要“何强那杯”。'}},
     {text:{en:'Keep the menu simple',zh:'菜单保持简洁'},effects:{money:80,culture:-2},flag:'farmerSimple',result:{en:'Clean design. A missed chance to be remembered.',zh:'版面干净，却错过一次被记住的机会。'}}
+  ]},
+  barber1:{arc:'barber',title:{en:'Zhou’s wobbling stool',zh:'老周的晃凳子'},body:{en:'Barber Zhou has cut hair under the banyan at the lane mouth for forty-one years. This morning his stool wobbles, and the rain is coming.',zh:'剃头匠老周在巷口黄葛树下摆了四十一年摊。今早他的凳子晃得厉害，雨也要来了。'},choices:[
+    {text:{en:'Offer him the dry corner under your eaves',zh:'请他到屋檐下的干角落摆摊'},effects:{harmony:4,culture:2},flag:'barberCorner',result:{en:'He sets up by your door. The lane’s haircuts now come with tea steam.',zh:'他在你门口支起摊子。从此巷子理发，伴着茶香。'}},
+    {text:{en:'Buy timber and fix the stool (¥60)',zh:'买木料帮他修凳子（¥60）'},effects:{money:-60,harmony:3,reputation:2},flag:'barberStool',result:{en:'He tests it twice, nods once. From Zhou, that is a speech.',zh:'他试了两次，点了一次头。对老周来说，这就是长篇大论。'}}
+  ]},
+  barber2:{arc:'barber',title:{en:'The call from Shenzhen',zh:'深圳来的电话'},body:{en:'Zhou’s son wants him to retire and move south. Zhou sharpens his razor on the leather strop and says nothing at all.',zh:'老周的儿子想让他退休，去深圳养老。老周在皮带上荡着剃刀，一句话不说。'},choices:[
+    {text:{en:'Pour the good tea and just listen',zh:'泡杯好茶，只听他说'},effects:{harmony:5,culture:2},flag:'barberListened',result:{en:'“Forty-one years of heads,” he says. “They’d miss the chair.”',zh:'“四十一年的人头，”他说，“他们会想这把椅子的。”'}},
+    {text:{en:'Gently side with the son',zh:'委婉地劝他听儿子的'},effects:{harmony:1,culture:3},flag:'barberAdvised',result:{en:'He smiles into his cup. “You think I’m old too, eh?”',zh:'他对着杯子笑：“你也觉得我老了，是吧？”'}}
+  ]},
+  barber3:{arc:'barber',title:{en:'Who learns the razor?',zh:'谁来学这把剃刀'},body:{en:'Tang Guo, who delivers parcels on this lane, asks Zhou to teach her the trade. “A girl, barbering?” he says — but his hands stop moving.',zh:'在这条巷子送快递的唐果，想跟老周学手艺。“女娃娃学剃头？”他说，手却停了下来。'},choices:[
+    {text:{en:'Clear a table so they can talk it through',zh:'腾张桌子，让他们坐下谈'},effects:{culture:5,harmony:3},flag:'barberApprentice',result:{en:'By evening she is sweeping hair and he is pretending not to supervise.',zh:'到傍晚，她在扫头发，他假装没在盯着。'}},
+    {text:{en:'Let them settle it themselves',zh:'让他们自己谈'},effects:{harmony:2,reputation:2},flag:'barberOwnWay',result:{en:'Three days later, a second stool appears by the banyan.',zh:'三天后，黄葛树下多了一把凳子。'}}
+  ]},
+  barber4:{arc:'barber',title:{en:'The first cut',zh:'第一刀'},body:{en:'Tang Guo’s first proper haircut, and the customer is Zhou himself, seated in your courtyard with a towel round his neck. The whole lane has found a reason to pass by.',zh:'唐果第一次正式上手，客人是老周本人，脖子上围着毛巾，坐在你的庭院里。整条巷子都找了个理由路过。'},choices:[
+    {text:{en:'Give them the courtyard, tea free (¥120)',zh:'把庭院让给他们，茶水全免（¥120）'},effects:{money:-120,harmony:8,culture:6},flag:'barberFirstCut',result:{en:'Her hand shakes once, then steadies. Zhou closes his eyes like a man at prayer.',zh:'她的手抖了一下，又稳住了。老周闭着眼，像在祈祷。'}},
+    {text:{en:'Serve as usual, watch from the counter',zh:'照常营业，在柜台后看着'},effects:{reputation:4,harmony:4},flag:'barberWatched',result:{en:'Every cup in the room is raised a little when she finishes.',zh:'她收刀时，满屋子的杯子都轻轻举了一下。'}}
+  ]},
+  xiaoman1:{arc:'xiaoman',title:{en:'A recorder on the table',zh:'桌上的录音笔'},body:{en:'Lin Xiaoman, twenty-eight, quit a Shanghai job and came home. She asks to record the teahouse: kettle, chess pieces, gaiwan lids. “Before it changes,” she says.',zh:'林小满，二十八岁，辞了上海的工作回成都。她想录下茶馆的声音：水壶、棋子、碗盖。“趁它还没变。”她说。'},choices:[
+    {text:{en:'Record the room, not people’s words',zh:'可以录屋子，别录人说话的内容'},effects:{culture:5,harmony:2},flag:'xiaomanSounds',result:{en:'She records an hour of steam and porcelain. It sounds like breathing.',zh:'她录了一小时热气与瓷器，听起来像呼吸。'}},
+    {text:{en:'Ask the regulars first',zh:'先问过熟客们'},effects:{harmony:5,culture:3},flag:'xiaomanConsent',result:{en:'The elders vote yes, then perform their chess arguments slightly louder.',zh:'老人们投票同意，然后下棋吵得稍微大声了一点。'}}
+  ]},
+  xiaoman2:{arc:'xiaoman',title:{en:'Rumours of renovation',zh:'改造的风声'},body:{en:'A notice, or half a notice: the lane may be renovated next year. Nobody knows anything. Xiaoman is photographing every shopfront, twice.',zh:'一张通知，或者半张通知：巷子明年可能改造。没人说得清。林小满把每家店面都拍了两遍。'},choices:[
+    {text:{en:'Lend her the old photographs to copy',zh:'把老照片借给她翻拍'},effects:{culture:6,harmony:2},flag:'xiaomanPhotos',result:{en:'Your grandfather’s signboard, young again in her camera.',zh:'你爷爷的招牌，在她相机里又年轻了一次。'}},
+    {text:{en:'Ask her not to stir up worry yet',zh:'请她先别声张，免得人心惶惶'},effects:{harmony:4,reputation:2},flag:'xiaomanQuiet',result:{en:'She nods and photographs the banyan instead. It is in no hurry either.',zh:'她点头，改拍黄葛树。树也不着急。'}}
+  ]},
+  xiaoman3:{arc:'xiaoman',title:{en:'Shanghai calls back',zh:'上海的电话'},body:{en:'Her old company offers her job back, at double pay. Xiaoman sits by the window until her tea goes cold, twice.',zh:'老东家请她回去，工资翻倍。林小满坐在临窗，茶凉了两回。'},choices:[
+    {text:{en:'Refill her cup and offer no advice',zh:'给她续上热水，什么也不劝'},effects:{harmony:6,culture:3},flag:'xiaomanListened',result:{en:'“You’re the only one not telling me what to do,” she says.',zh:'“只有你不教我该怎么做。”她说。'}},
+    {text:{en:'Introduce her to everyone in the lane',zh:'带她认识巷子里的人'},effects:{harmony:4,culture:5},flag:'xiaomanNeighbours',result:{en:'By dusk she has three grandmothers and a standing chess invitation.',zh:'到黄昏，她多了三个奶奶和一个长期棋局邀约。'}}
+  ]},
+  xiaoman4:{arc:'xiaoman',title:{en:'A postcard made of sound',zh:'声音明信片'},body:{en:'The eve of the gathering. Xiaoman brings a string of photographs and a small speaker: the lane’s year, in faces and kettle-song.',zh:'茶叙前夜。林小满带来一串照片和一个小音箱：巷子这一年，都在面孔与壶声里。'},choices:[
+    {text:{en:'Hang it by the window for the gathering',zh:'挂在临窗，茶叙那天放给大家听'},effects:{culture:9,harmony:6,reputation:4},flag:'xiaomanExhibit',result:{en:'People find their own laughter in the recording and go quiet, then laugh again.',zh:'人们在录音里找到自己的笑声，安静下来，又笑出声。'}},
+    {text:{en:'Keep it safe until after the gathering',zh:'先收好，茶叙后再说'},effects:{culture:5,harmony:5},flag:'xiaomanKept',result:{en:'“Some things keep,” she says, and helps you polish cups.',zh:'“有些东西放得住。”她说，帮你一起擦杯子。'}}
   ]}
 };
 
