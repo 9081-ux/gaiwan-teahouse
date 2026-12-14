@@ -135,7 +135,7 @@ function demandMultiplier(state) {
   const rep = 0.68 + state.reputation / 95;
   const lantern = state.upgrades.includes('lanterns') && state.minute > 15 * 60 ? 1.22 : 1;
   const difficultyDemand = state.difficulty === 'relaxed' ? 0.92 : state.difficulty === 'hard' ? 1.12 : 1;
-  const variety = clamp(0.5 + stockedTeaKinds(state) * 0.08, 0.5, 1.16);
+  const variety = clamp(0.55 + stockedTeaKinds(state) * 0.08, 0.55, 1.16);
   const priceDemand = clamp(1.02 - (averagePriceRatio(state) - 1) * 0.9, 0.48, 1.22);
   const host = 1 + staffCount(state, 'host') * 0.07;
   const stage = state.upgrades.includes('stage') ? 1.05 : 1;
@@ -284,7 +284,7 @@ export function serveParty(state, partyId, needle, temp) {
   const snackFactor = clamp(1.02 - (snackRatio - 1) * 0.9, 0.45, 1.2);
   const qualityFactor = 0.7 + quality * 0.003;
   const budgetMood = -Math.max(0, tea.price - (18 * arch.spend + 8)) * 1.15;
-  const varietyMood = stockedTeaKinds(state) <= 1 ? -20 : stockedTeaKinds(state) === 2 ? -9 : stockedTeaKinds(state) === 3 ? -4 : 0;
+  const varietyMood = stockedTeaKinds(state) <= 1 ? -15 : stockedTeaKinds(state) === 2 ? -8 : stockedTeaKinds(state) === 3 ? -4 : 0;
   const priceMood = -Math.max(0, teaRatio - 1.12) * 30 - Math.max(0, snackRatio - 1.12) * 12 + Math.min(4, Math.max(0, 1 - teaRatio) * 10);
   party.quality = quality;
   party.satisfaction = clamp(
@@ -446,11 +446,15 @@ export function currentEvent(state) {
 
 function applyEffects(state, effects = {}) {
   const stageBoost = state.upgrades.includes('stage') ? 1.18 : 1;
-  const scaled = (value, factor = 0.62) => value > 0 ? value * factor * stageBoost : value;
+  // Diminishing returns: the fuller a metric, the harder it is to raise, so
+  // story/event kindness alone cannot pin reputation, culture or harmony
+  // near 100 — the room still has to be run well every day.
+  const headroom = current => clamp((100 - current) / 75, 0.12, 1);
+  const scaled = (value, factor, current) => value > 0 ? value * factor * stageBoost * headroom(current) : value;
   if (effects.money) state.money = round2(state.money + effects.money);
-  if (effects.reputation) state.reputation = clamp(state.reputation + scaled(effects.reputation), 0, 100);
-  if (effects.culture) state.culture = clamp(state.culture + scaled(effects.culture, 0.55), 0, 100);
-  if (effects.harmony) state.harmony = clamp(state.harmony + scaled(effects.harmony, 0.45), 0, 100);
+  if (effects.reputation) state.reputation = clamp(state.reputation + scaled(effects.reputation, 0.62, state.reputation), 0, 100);
+  if (effects.culture) state.culture = clamp(state.culture + scaled(effects.culture, 0.55, state.culture), 0, 100);
+  if (effects.harmony) state.harmony = clamp(state.harmony + scaled(effects.harmony, 0.45, state.harmony), 0, 100);
 }
 
 export function chooseEvent(state, choiceIndex) {
