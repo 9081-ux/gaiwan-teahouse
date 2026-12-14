@@ -1,7 +1,7 @@
 import {
   createGame, openDoors, tick, seatParty, bestTableFor, serveParty, brewWindow,
   buyStock, setPrice, hireStaff, trainStaff, buyUpgrade, chooseEvent, currentEvent,
-  nextDay, closeService, serialize, deserialize, clockLabel, partyById, tableById,
+  nextDay, closeService, refillParty, serialize, deserialize, clockLabel, partyById, tableById,
   teaById, snackById, compatibility, storyProgress, finalScore
 } from './engine.js';
 import { TEAS, SNACKS, STAFF, UPGRADES, ARCHETYPES } from './data.js';
@@ -72,6 +72,7 @@ function esc(value) {
 }
 function selectedParty() { return selectedPartyId ? partyById(state, selectedPartyId) : null; }
 function seatedParties() { return state.parties.filter(p => p.status === 'seated'); }
+function refillParties() { return state.parties.filter(p => p.status === 'drinking' && p.refillRequested); }
 function waitingParties() { return state.parties.filter(p => p.status === 'waiting'); }
 function ensureSelection() {
   const party = selectedParty();
@@ -120,7 +121,7 @@ function renderBanner() {
   const [title, body] = phaseText();
   els.banner.innerHTML = `<strong>${esc(title)}</strong><span>${esc(body)}</span>`;
   const waiting = waitingParties().length;
-  const orders = seatedParties().length;
+  const orders = seatedParties().length + refillParties().length;
   const goal = state.day === 28 ? t(lang, 'finalDay') : [7, 14, 21].includes(state.day) ? t(lang, 'festival') : t(lang, 'dayGoal');
   els.objective.innerHTML = `
     <h3>${esc(t(lang, 'objective'))}</h3>
@@ -147,6 +148,18 @@ function renderBrew() {
       audio.ensure(); audio.startAmbient(); audio.pour();
       openDoors(state); saveGame(); renderAll();
     });
+    return;
+  }
+  const refill = party?.status === 'drinking' && party.refillRequested ? party : (!order ? refillParties()[0] : null);
+  if (refill) {
+    selectedPartyId = refill.id;
+    els.brew.innerHTML = `
+      <div class="brew-info"><h2>${esc(t(lang, 'refillWaiting'))}</h2><p>${esc(archetypeName(lang, refill.archetype))} · ${refill.size} ${esc(t(lang, 'guests'))}<br>${lang === 'zh' ? '续水免费，记得添水的人会被记住。' : 'Refills are free. The hand that remembers is remembered.'}</p></div>
+      <div class="needle-wrap"><div class="needle-labels"><span>${esc(t(lang, 'patience'))}</span><span>${Math.max(0, Math.ceil(refill.refillPatience))} ${esc(t(lang, 'minutes'))}</span></div>
+      <div class="needle-track"><div class="needle-zone" style="left:0;width:${Math.max(0, Math.min(100, refill.refillPatience / 28 * 100))}%"></div><div class="needle" style="left:${Math.max(0, Math.min(100, refill.refillPatience / 28 * 100))}%"></div></div></div>
+      <div class="brew-actions"><button class="btn primary" id="refill-btn" type="button">${esc(t(lang, 'refill'))} · ${esc(t(lang, 'spaceHint'))}</button>
+      <div class="quality-readout">${esc(t(lang, 'quality'))}: ${refill.quality ?? '—'}</div></div>`;
+    $('#refill-btn').addEventListener('click', doRefill);
     return;
   }
   if (!order) {
@@ -210,6 +223,14 @@ function toggleBrew() {
   renderAll();
 }
 
+function doRefill() {
+  const party = selectedParty()?.refillRequested ? selectedParty() : refillParties()[0];
+  if (!party) return;
+  const result = refillParty(state, party.id);
+  if (result.ok) { audio.pour(); toast(t(lang, 'refill')); }
+  saveGame(); renderAll();
+}
+
 function partyCard(party, index) {
   const tea = teaById(party.teaId);
   const snack = party.snackId ? snackById(party.snackId) : null;
@@ -226,7 +247,7 @@ function partyCard(party, index) {
 function renderService() {
   ensureSelection();
   const waiting = waitingParties().sort((a, b) => a.patience - b.patience);
-  const orders = seatedParties().sort((a, b) => a.patience - b.patience);
+  const orders = [...refillParties(), ...seatedParties()].sort((a, b) => (a.refillRequested ? a.refillPatience : a.patience) - (b.refillRequested ? b.refillPatience : b.patience));
   const party = selectedParty();
   const action = state.phase === 'setup'
     ? `<button class="btn primary" id="panel-open" type="button" style="width:100%">${esc(t(lang, 'openDoors'))}</button>`
@@ -348,6 +369,16 @@ const ARC_INFO = {
   farmer: { en: ['He Qiang', 'A Mengding tea grower who wants the menu to remember whose hands picked the leaf.'], zh: ['何强', '蒙顶茶农，希望菜单记得采茶人的手。'] }
 };
 
+const ACHIEVEMENTS = [
+  { id:'firstPerfect', name:{en:'First Perfect Cup',zh:'第一杯完美茶'}, desc:{en:'Brew a near-perfect gaiwan.',zh:'冲出一杯近乎完美的盖碗茶。'} },
+  { id:'teaHand', name:{en:'A Steady Tea Hand',zh:'稳手茶人'}, desc:{en:'Brew 25 near-perfect cups.',zh:'冲出 25 杯近乎完美的茶。'} },
+  { id:'hundredTables', name:{en:'One Hundred Tables',zh:'百桌迎客'}, desc:{en:'Serve 100 parties.',zh:'接待 100 桌客人。'} },
+  { id:'culture50', name:{en:'Culture Takes Root',zh:'文化生根'}, desc:{en:'Reach 50 culture.',zh:'文化达到 50。'} },
+  { id:'harmony75', name:{en:'A Kind Room',zh:'和气满屋'}, desc:{en:'Reach 75 harmony.',zh:'和气达到 75。'} },
+  { id:'fullTill', name:{en:'Full Till',zh:'柜台充盈'}, desc:{en:'Hold ¥6,000 in cash.',zh:'现金达到 6000 元。'} },
+  { id:'storyArc', name:{en:'A Story Completed',zh:'故事圆满'}, desc:{en:'Complete any neighbour’s full arc.',zh:'完成任意一位邻里的完整故事线。'} }
+];
+
 function renderStories() {
   const progress = storyProgress(state);
   els.panel.innerHTML = `
@@ -364,6 +395,9 @@ function renderStories() {
         [t(lang, 'goalCulture'), Math.round(state.culture), state.culture],
         [t(lang, 'goalHarmony'), Math.round(state.harmony), state.harmony]
       ].map(([label, value, pct]) => `<article class="story-card"><div class="card-top"><span>${esc(label)}</span><b>${esc(value)}</b></div><div class="progress-line"><i style="width:${pct}%"></i></div></article>`).join('')}
+    </div></section>
+    <section class="panel-section"><h2>${esc(t(lang, 'achievements'))}<small>${state.achievements.length} / 7</small></h2><div class="card-list">
+      ${ACHIEVEMENTS.map(a => `<article class="story-card"><div class="card-top"><span class="card-title">${state.achievements.includes(a.id) ? '◆' : '◇'} ${esc(local(lang, a.name))}</span><span class="badge">${state.achievements.includes(a.id) ? '✓' : '—'}</span></div><p class="muted small">${esc(local(lang, a.desc))}</p></article>`).join('')}
     </div></section>`;
 }
 
@@ -399,6 +433,7 @@ function showWelcome() {
       <article class="how-card"><b>${esc(t(lang, 'howManage'))}</b><span>${esc(t(lang, 'howManageBody'))}</span></article>
     </div>
     <p class="muted">${esc(t(lang, 'controls'))}</p>
+    ${!hadSave ? `<div class="temp-row" role="group" aria-label="${esc(t(lang, 'difficulty'))}"><span class="muted" style="align-self:center">${esc(t(lang, 'difficulty'))}</span>${['relaxed','standard','hard'].map(d => `<button type="button" class="chip-btn ${state.difficulty === d ? 'active' : ''}" data-difficulty="${d}">${esc(t(lang, d))}</button>`).join('')}</div>` : ''}
     <div class="modal-actions">
       <button class="btn primary" id="welcome-start" type="button">${esc(hadSave ? t(lang, 'continueGame') : t(lang, 'startNew'))}</button>
       ${hadSave ? `<button class="btn" id="welcome-new" type="button">${esc(t(lang, 'newGame'))}</button>` : ''}
@@ -411,6 +446,10 @@ function showWelcome() {
     if (state.phase === 'finished') showEnding();
   });
   $('#welcome-new')?.addEventListener('click', showConfirmNew);
+  els.modal.querySelectorAll('[data-difficulty]').forEach(btn => btn.addEventListener('click', () => {
+    state = createGame(state.seed, btn.dataset.difficulty);
+    selectedPartyId = null; selectedTableId = null; saveGame(); renderAll(); showWelcome();
+  }));
   $('#welcome-lang').addEventListener('click', () => { toggleLang(); showWelcome(); });
 }
 
@@ -436,14 +475,18 @@ function showConfirmNew() {
     <div class="eyebrow">${esc(t(lang, 'newGame'))}</div>
     <h2>${esc(t(lang, 'confirm'))}</h2>
     <p class="lede">${esc(t(lang, 'confirmNew'))}</p>
+    <div class="temp-row" role="group" aria-label="${esc(t(lang, 'difficulty'))}"><span class="muted" style="align-self:center">${esc(t(lang, 'difficulty'))}</span>${['relaxed','standard','hard'].map(d => `<button type="button" class="chip-btn ${state.difficulty === d ? 'active' : ''}" data-new-difficulty="${d}">${esc(t(lang, d))}</button>`).join('')}</div>
     <div class="modal-actions"><button class="btn danger" id="confirm-new" type="button">${esc(t(lang, 'confirm'))}</button>
     <button class="btn" id="cancel-new" type="button">${esc(t(lang, 'cancel'))}</button></div>`, 'confirm');
   $('#confirm-new').addEventListener('click', () => {
-    state = createGame(Date.now() % 2147483647);
+    state = createGame(Date.now() % 2147483647, state.difficulty || 'standard');
     selectedPartyId = null; selectedTableId = null; needleRunning = false; hadSave = false;
     saveGame(); closeModal(); renderAll(); toast(t(lang, 'startNew'));
   });
   $('#cancel-new').addEventListener('click', closeModal);
+  els.modal.querySelectorAll('[data-new-difficulty]').forEach(btn => btn.addEventListener('click', () => {
+    state.difficulty = btn.dataset.newDifficulty; showConfirmNew();
+  }));
 }
 
 function showEvent() {
@@ -502,6 +545,7 @@ function showSettlement() {
       ${reportItem(t(lang, 'net'), money(today.net))}
       ${reportItem(t(lang, 'money'), money(state.money))}
     </div>
+    <h3>${esc(t(lang, 'dailyReview'))}</h3><div class="choice-list">${(today.review || []).map(line => `<div class="choice-btn">${esc(local(lang, line))}</div>`).join('')}</div>
     <div class="modal-actions"><button class="btn primary" id="settlement-next" type="button">${esc(t(lang, 'nextDay'))}</button></div>`, 'settlement');
   $('#settlement-next').addEventListener('click', () => {
     nextDay(state); selectedPartyId = null; selectedTableId = null; closeModal(); saveGame(); renderAll();
@@ -584,7 +628,7 @@ window.addEventListener('keydown', event => {
   if (event.repeat && event.code !== 'Space') return;
   if (event.code === 'Space') {
     event.preventDefault();
-    if (!modal && state.phase === 'service') toggleBrew();
+    if (!modal && state.phase === 'service') { if (selectedParty()?.refillRequested || (!seatedParties().length && refillParties().length)) doRefill(); else toggleBrew(); }
     return;
   }
   const key = event.key.toLowerCase();
@@ -627,6 +671,11 @@ setInterval(() => {
     if (tickCount % 2 === 0) renderPanel();
     if (!needleRunning) renderBrew();
     if (tickCount % 20 === 0) saveGame();
+    if (state.newAchievements.length) {
+      const id = state.newAchievements.shift();
+      const achievement = ACHIEVEMENTS.find(a => a.id === id);
+      if (achievement) { audio.event(); toast(`${t(lang, 'achievementUnlocked')}: ${local(lang, achievement.name)}`); }
+    }
     afterPhaseChange();
   }
 }, 250);

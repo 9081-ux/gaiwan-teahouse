@@ -37,18 +37,19 @@ function dailyWeather(state) {
   return pick(state, WEATHERS.slice(0, 4));
 }
 
-export function createGame(seed = 20261214) {
+export function createGame(seed = 20261214, difficulty = 'standard') {
   const state = {
     version: SAVE_VERSION,
     seed,
+    difficulty,
     rng: seed >>> 0,
     day: 1,
     phase: 'setup', // setup | service | event | settlement | finished
     minute: DAY_START,
     speed: 1,
     paused: false,
-    money: 2600,
-    reputation: 42,
+    money: difficulty === 'relaxed' ? 3400 : difficulty === 'hard' ? 1900 : 2600,
+    reputation: difficulty === 'hard' ? 36 : 42,
     culture: 18,
     harmony: 55,
     prices: Object.fromEntries([...TEAS, ...SNACKS].map(x => [x.id, x.price])),
@@ -75,6 +76,8 @@ export function createGame(seed = 20261214) {
     today: null,
     journal: [],
     ending: null,
+    achievements: [],
+    newAchievements: [],
     tutorialStep: 0
   };
   beginDay(state, true);
@@ -85,7 +88,7 @@ export function createGame(seed = 20261214) {
 function freshToday(state) {
   return {
     revenue: 0, tips: 0, ingredientCost: 0, served: 0, lost: 0, perfect: 0,
-    satisfactionTotal: 0, satisfactionCount: 0, wages: 0, rent: 460, spoilage: 0,
+    satisfactionTotal: 0, satisfactionCount: 0, wages: 0, rent: state.difficulty === 'hard' ? 540 : state.difficulty === 'relaxed' ? 390 : 460, spoilage: 0,
     eventEffects: []
   };
 }
@@ -120,7 +123,8 @@ export function openDoors(state) {
 function demandMultiplier(state) {
   const rep = 0.72 + state.reputation / 90;
   const lantern = state.upgrades.includes('lanterns') && state.minute > 15 * 60 ? 1.14 : 1;
-  return clamp(rep * state.weather.demand * lantern, 0.55, 1.75);
+  const difficultyDemand = state.difficulty === 'relaxed' ? 0.92 : state.difficulty === 'hard' ? 1.12 : 1;
+  return clamp(rep * state.weather.demand * lantern * difficultyDemand, 0.55, 1.85);
 }
 
 function spawnParty(state) {
@@ -155,6 +159,10 @@ function spawnParty(state) {
     bill: 0,
     tip: 0,
     lingerLeft: 0,
+    refillIn: 0,
+    refillRequested: false,
+    refillPatience: 0,
+    refilled: false,
     waitMinutes: 0,
     arrivedAt: state.minute,
     color: archetype.color,
@@ -261,12 +269,43 @@ export function serveParty(state, partyId, needle, temp) {
   party.tip = round2(baseBill * clamp((party.satisfaction - 48) / 260, 0, 0.24) * serverTip);
   party.status = 'drinking';
   party.lingerLeft = Math.round(rand(state, arch.linger[0], arch.linger[1]) * (party.satisfaction > 82 ? 1.14 : party.satisfaction < 45 ? 0.72 : 1));
+  party.refillIn = Math.max(12, Math.round(party.lingerLeft * 0.45));
   if (quality >= 92) {
     state.today.perfect += 1;
     state.stats.perfect += 1;
     log(state, `A near-perfect gaiwan: the lid sings softly against the bowl.`, `一杯近乎完美的盖碗茶：碗盖轻响，像在唱歌。`, 'good');
   }
   return { ok: true, quality, bill: party.bill, tip: party.tip };
+}
+
+export function unlockAchievement(state, id) {
+  if (state.achievements.includes(id)) return false;
+  state.achievements.push(id);
+  state.newAchievements.push(id);
+  return true;
+}
+
+function checkAchievements(state) {
+  if (state.stats.perfect >= 1) unlockAchievement(state, 'firstPerfect');
+  if (state.stats.perfect >= 25) unlockAchievement(state, 'teaHand');
+  if (state.stats.served >= 100) unlockAchievement(state, 'hundredTables');
+  if (state.culture >= 50) unlockAchievement(state, 'culture50');
+  if (state.harmony >= 75) unlockAchievement(state, 'harmony75');
+  if (state.money >= 6000) unlockAchievement(state, 'fullTill');
+  if (storyProgress(state).some(x => x.done === x.total)) unlockAchievement(state, 'storyArc');
+}
+
+export function refillParty(state, partyId) {
+  const party = partyById(state, partyId);
+  if (!party || party.status !== 'drinking' || !party.refillRequested) return { ok: false };
+  party.refillRequested = false;
+  party.refilled = true;
+  party.satisfaction = clamp(party.satisfaction + 7, 0, 100);
+  party.tip = round2(party.tip + party.bill * 0.035);
+  party.lingerLeft += 12;
+  state.harmony = clamp(state.harmony + 0.18, 0, 100);
+  log(state, 'Hot water, before the cup goes cold. Small mercies are remembered.', '茶还没凉，热水就到了。小小体贴，最容易被记住。', 'good');
+  return { ok: true };
 }
 
 function finishParty(state, party, lost = false) {
@@ -320,6 +359,21 @@ export function tick(state, minutes = 1) {
         if (party.patience <= 0) finishParty(state, party, true);
       } else if (party.status === 'drinking') {
         party.lingerLeft -= 1;
+        if (!party.refilled && !party.refillRequested) {
+          party.refillIn -= 1;
+          if (party.refillIn <= 0) {
+            party.refillRequested = true;
+            party.refillPatience = 28;
+          }
+        } else if (party.refillRequested) {
+          party.refillPatience -= 1;
+          if (party.refillPatience <= 0) {
+            party.refillRequested = false;
+            party.refilled = true;
+            party.satisfaction = clamp(party.satisfaction - 8, 0, 100);
+            log(state, 'A cup sits empty too long. The guest stops expecting.', '一只杯子空了太久，客人不再期待了。', 'bad');
+          }
+        }
         if (party.lingerLeft <= 0) finishParty(state, party, false);
       }
     }
@@ -384,9 +438,23 @@ export function wagesDue(state) {
   return STAFF.reduce((sum, s) => sum + staffCount(state, s.id) * (s.wage + Math.max(0, staffLevel(state, s.id) - 1) * 18), 0);
 }
 
+export function dailyReview(state) {
+  const today = state.today;
+  const lines = [];
+  if (today.avgSatisfaction >= 82) lines.push({ en: '“The tea was right, and nobody rushed us.”', zh: '“茶对了，也没人催我们。”' });
+  else if (today.avgSatisfaction >= 66) lines.push({ en: '“A good room. We will bring friends next time.”', zh: '“屋子不错，下次带朋友来。”' });
+  else if (today.served > 0) lines.push({ en: '“Kind people, but the wait showed.”', zh: '“人很好，就是等得有点久。”' });
+  if (today.perfect >= 5) lines.push({ en: 'Regulars are naming the best cups after the weather.', zh: '熟客开始用天气给最好喝的茶起名。' });
+  if (today.lost >= 4) lines.push({ en: 'Several parties left at the door; the lane noticed.', zh: '好几桌在门口转身离开，巷子都看见了。' });
+  if (today.net < 0) lines.push({ en: 'The ledger is red, but the room was not empty.', zh: '账本是红的，屋子却不空。' });
+  if (state.culture >= 55) lines.push({ en: 'Someone left a poem under a gaiwan lid.', zh: '有人在碗盖下留了一首诗。' });
+  if (!lines.length) lines.push({ en: 'An ordinary day, which is its own kind of victory.', zh: '平常的一天，本身就是一种胜利。' });
+  return lines.slice(0, 3);
+}
+
 export function settleDay(state) {
   if (state.phase === 'settlement' || state.phase === 'finished') return state.today;
-  const wages = wagesDue(state);
+  const wages = Math.round(wagesDue(state) * (state.difficulty === 'hard' ? 1.12 : state.difficulty === 'relaxed' ? 0.9 : 1));
   const spoilageRate = state.upgrades.includes('cellar') ? 0.025 : 0.05;
   let spoilage = 0;
   for (const item of [...TEAS, ...SNACKS]) {
@@ -403,7 +471,9 @@ export function settleDay(state) {
     ? Math.round(state.today.satisfactionTotal / state.today.satisfactionCount)
     : 0;
   state.money = round2(state.money + state.today.revenue + state.today.tips - wages - state.today.rent);
+  state.today.review = dailyReview(state);
   state.stats.days.push({ day: state.day, ...state.today });
+  checkAchievements(state);
   state.phase = state.day >= 28 ? 'finished' : 'settlement';
   if (state.phase === 'finished') state.ending = evaluateEnding(state);
   log(state, `Day ${state.day} settled: net ¥${state.today.net}.`, `第 ${state.day} 天结算：净收益 ¥${state.today.net}。`, state.today.net >= 0 ? 'good' : 'bad');
@@ -514,6 +584,8 @@ export function deserialize(json) {
   state.tables = data.tables.map(t => ({ ...t }));
   state.parties = Array.isArray(data.parties) ? data.parties : [];
   state.journal = Array.isArray(data.journal) ? data.journal : [];
+  state.achievements = Array.isArray(data.achievements) ? data.achievements : [];
+  state.newAchievements = [];
   return state;
 }
 

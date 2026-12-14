@@ -260,7 +260,7 @@ function drawTable(ctx, state, table, time, selected) {
     }
     // status bubble
     const tea = TEAS.find(t => t.id === party.teaId);
-    const label = party.status === 'seated' ? '☕' : party.satisfaction >= 80 ? '♥' : '茶';
+    const label = party.refillRequested ? '水' : party.status === 'seated' ? '☕' : party.satisfaction >= 80 ? '♥' : '茶';
     ellipse(ctx, x + radius * 0.72, y - radius * 0.72, 19, 19, party.status === 'seated' ? '#fff3c4' : '#e7f2e9', 'rgba(91,70,54,.4)');
     ctx.fillStyle = '#5b4636'; ctx.font = '700 18px "Songti SC", serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(label, x + radius * 0.72, y - radius * 0.72 + 1);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createGame, openDoors, tick, seatParty, bestTableFor, serveParty, scoreBrew,
   buyStock, setPrice, hireStaff, trainStaff, buyUpgrade, chooseEvent,
-  currentEvent, nextDay, serialize, deserialize, finalScore, storyProgress
+  currentEvent, nextDay, refillParty, serialize, deserialize, finalScore, storyProgress
 } from '../src/engine.js';
 import { TEAS, SNACKS } from '../src/data.js';
 
@@ -23,6 +23,7 @@ function playDay(state, qualityNeedle = 58) {
       const table = bestTableFor(state, party);
       if (table) seatParty(state, party.id, table.id);
     }
+    for (const party of state.parties.filter(p => p.status === 'drinking' && p.refillRequested)) refillParty(state, party.id);
     for (const party of state.parties.filter(p => p.status === 'seated')) {
       const tea = TEAS.find(t => t.id === party.teaId);
       const centre = (tea.ideal[0] + tea.ideal[1]) / 2;
@@ -129,4 +130,16 @@ test('different seeds create different but valid opening days', () => {
   assert.ok(results.every(r => r.served > 0 && r.revenue > 0));
   assert.ok(new Set(results.map(r => r.revenue)).size > 1);
   console.log(results);
+});
+
+
+test('refills, difficulty, daily review and achievements are wired into the loop', () => {
+  const relaxed = createGame(123, 'relaxed');
+  const hard = createGame(123, 'hard');
+  assert.ok(relaxed.money > hard.money);
+  assert.ok(relaxed.today.rent < hard.today.rent);
+  const s = createGame(20261214);
+  const today = playDay(s);
+  assert.ok(Array.isArray(today.review) && today.review.length > 0);
+  assert.ok(s.achievements.includes('firstPerfect'));
 });

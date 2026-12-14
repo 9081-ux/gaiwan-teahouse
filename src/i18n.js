@@ -34,7 +34,7 @@ export const TEXT = {
     dayGoal: 'Serve well; protect reputation, culture and harmony.', festival: 'Market-day crowd expected.', finalDay: 'Today decides the gathering.',
     orderTea: 'orders', withSnack: 'with', bill: 'bill', seatScore: 'seat fit', waitingFor: 'waiting', minutes: 'min',
     choose: 'Choose', result: 'What happened', continue: 'Continue', story: 'Story', event: 'Event',
-    noJournal: 'Nothing written yet.', currentSave: 'Current save', dayOf: 'of'
+    noJournal: 'Nothing written yet.', currentSave: 'Current save', dayOf: 'of', refill: 'Refill hot water', refillWaiting: 'Refill requested', achievements: 'Achievements', difficulty: 'Difficulty', relaxed: 'Relaxed', standard: 'Standard', hard: 'Hard', dailyReview: 'What the lane said', achievementUnlocked: 'Achievement unlocked'
   },
   zh: {
     subtitle: '成都茶馆 · A Chengdu Teahouse', day: '第', money: '现金', reputation: '声望', culture: '文化', harmony: '和气',
@@ -71,7 +71,7 @@ export const TEXT = {
     dayGoal: '好好待客，护住声望、文化与和气。', festival: '今天赶场，人会很多。', finalDay: '今天决定茶叙的结局。',
     orderTea: '点', withSnack: '配', bill: '账单', seatScore: '座位契合', waitingFor: '已等', minutes: '分钟',
     choose: '请选择', result: '后来', continue: '继续', story: '故事', event: '事件',
-    noJournal: '还没有记录。', currentSave: '当前存档', dayOf: '/'
+    noJournal: '还没有记录。', currentSave: '当前存档', dayOf: '/', refill: '添热水', refillWaiting: '请求续水', achievements: '成就', difficulty: '难度', relaxed: '悠闲', standard: '标准', hard: '忙碌', dailyReview: '巷子里怎么说', achievementUnlocked: '成就解锁'
   }
 };
 
