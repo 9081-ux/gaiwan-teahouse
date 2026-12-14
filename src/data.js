@@ -103,7 +103,7 @@ export const EVENTS = [
     { text:{en:'Close early and rest staff', zh:'提前打烊，让员工休息'}, effects:{harmony:2, money:-180}, result:{en:'You lose an evening and gain a loyal team.', zh:'少赚一晚，换来一支更齐心的队伍。'} }
   ]},
   { id:'strayCat', title:{en:'The cat has chosen you', zh:'猫选了你'}, body:{en:'A thin tabby has started sleeping on the warm step by the kettle. It watches guests the way a landlord watches tenants.', zh:'一只瘦花猫开始睡在水壶边的热台阶上，看客人的眼神像房东看房客。'}, choices:[
-    { text:{en:'Keep it: food and a basket (¥150)', zh:'留下它，买猫粮和窝（¥150）'}, effects:{money:-150, harmony:5, reputation:3}, result:{en:'Within a week, regulars are bringing it fish and opinions.', zh:'不到一周，熟客们开始给它带鱼，也带意见。'} },
+    { text:{en:'Keep it: food and a basket (¥150)', zh:'留下它，买猫粮和窝（¥150）'}, effects:{money:-150, harmony:5, reputation:3}, flag:'teahouseCat', result:{en:'Within a week, regulars are bringing it fish and opinions.', zh:'不到一周，熟客们开始给它带鱼，也带意见。'} },
     { text:{en:'Call the rescue station', zh:'请动保站来接'}, effects:{harmony:2, culture:2}, result:{en:'It leaves in a carrier, offended. The step stays warm a while.', zh:'它气呼呼地被装进笼子带走。台阶还热了一阵子。'} }
   ]},
   { id:'earCleaner', title:{en:'The ear-cleaning master', zh:'掏耳朵的师傅'}, body:{en:'Master Deng, tools in a cloth roll, asks to work the room the old way. Half the elders are already tilting their heads.', zh:'邓师傅把家伙卷在布包里，想按老规矩在茶馆里摆摊。一半老人已经把头侧过去了。'}, choices:[
